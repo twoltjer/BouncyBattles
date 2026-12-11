@@ -23,6 +23,7 @@ On Windows the app renders with OpenGL (WGL) first. Set `BB_RENDER` to `software
 ## How to play
 
 - The world map shows each rival's island. The label on each route is the travel time for the army you are drafting, and the slowest unit sets the pace.
+- Pick which of the target's six sides your army enters from in the Army panel. The side facing you is fastest; each side further around adds a sixth to the travel time, so the far side takes 50% longer. Defenders see a warning at the side each incoming army will enter.
 - Your base is a radius-6 hex grid with your castle in the middle. Gold mines add income. Towers defend, up to 14 of them. Walls are cheap and make ground units chew through or walk around.
 - Draft units in the side panel, pick a target island, and press Send. Units enter the target base from the side facing you on the world map.
 - Destroying a building pays you half its cost. Killing a unit pays the defender 15% of its cost. Destroying a castle knocks that player out.

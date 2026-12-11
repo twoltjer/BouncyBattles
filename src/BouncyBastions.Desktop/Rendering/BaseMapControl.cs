@@ -16,6 +16,8 @@ public sealed class BaseMapControl : Control
     private static readonly Color[] TileColors = [Color.Parse("#BFEAB0"), Color.Parse("#B2E3A3"), Color.Parse("#C9F0BB")];
     private static readonly Color FieldColor = Color.Parse("#E8F5D6");
     private static readonly Color PathColor = Color.Parse("#F3E3C3");
+    private static readonly Color Danger = Color.Parse("#FF3B3B");
+    private static readonly Color Planned = Color.Parse("#FF5D8F");
 
     private readonly Dictionary<int, double> _lastAngles = [];
     private StreamGeometry? _hexGeo;
@@ -26,6 +28,8 @@ public sealed class BaseMapControl : Control
     public int ViewedPlayerId { get; set; }
     public BuildingType? PlacementType { get; set; }
     public Hex? SelectedHex { get; set; }
+    /// <summary>The side the local player's next army would enter this base from, if this base is their target.</summary>
+    public int? PlannedSide { get; set; }
 
     /// <summary>Raised on a click inside the base; the bool is true for a right click.</summary>
     public event Action<Hex, bool>? HexClicked;
@@ -221,6 +225,7 @@ public sealed class BaseMapControl : Control
 
         DrawProjectiles(ctx, bs, s, alpha);
         fx.DrawOver(ctx, ViewedPlayerId, ToScreen, s);
+        DrawEntryLabels(ctx, owner, s);
 
         if (!owner.Alive)
         {
@@ -231,24 +236,56 @@ public sealed class BaseMapControl : Control
         CleanupAngles(bs);
     }
 
+    /// <summary>A warning pill at the side each incoming army will enter from, and one for the side you plan to attack.</summary>
+    private void DrawEntryLabels(DrawingContext ctx, Player owner, double s)
+    {
+        var match = Session!.Match;
+        double size = Math.Max(10, s * 0.26);
+        for (int side = 0; side < 6; side++)
+        {
+            var labels = match.Armies
+                .Where(a => a.TargetId == owner.Id && a.Side == side)
+                .OrderBy(a => a.ArriveTick)
+                .Select(a => ($"{match.GetPlayer(a.OwnerId).Name}: {a.Count} in {Math.Max(0, (a.ArriveTick - match.Tick) * Catalog.Dt):0}s", Danger))
+                .ToList();
+            if (PlannedSide == side)
+                labels.Insert(0, ("You attack here", Planned));
+            if (labels.Count == 0)
+                continue;
+
+            var anchor = ToScreen(Match.SideDirection(side) * (Catalog.BaseRadius + 1.2));
+            double margin = s * 2.4;
+            double step = size * 2.1;
+            double y = Math.Clamp(anchor.Y - step * (labels.Count - 1) / 2, 90, Bounds.Height - 70 - step * (labels.Count - 1));
+            double x = Math.Clamp(anchor.X, margin, Bounds.Width - margin);
+            foreach (var (text, color) in labels)
+            {
+                DrawPill(ctx, text, new Point(x, y), size, WithAlpha(color, 0.92), Colors.White);
+                y += step;
+            }
+        }
+    }
+
     private void DrawGround(DrawingContext ctx, Player owner, double s)
     {
-        // Soft dirt patches where attackers march in from each rival.
+        // Soft dirt patches on the six sides attackers can march in from.
         var center = ToScreen(Vec2.Zero);
-        foreach (var other in Session!.Match.Players)
+        var match = Session!.Match;
+        double now = Session.VisualTime;
+        for (int side = 0; side < 6; side++)
         {
-            if (other.Id == owner.Id)
-                continue;
-            var dir = (other.WorldPos - owner.WorldPos).Normalized();
-            var p = ToScreen(dir * (Catalog.BaseRadius + 1.2));
-            ctx.DrawEllipse(Brush(WithAlpha(PathColor, other.Alive ? 0.9 : 0.35)), null, p, s * 1.6, s * 1.4);
-            if (other.Alive)
+            var p = ToScreen(Match.SideDirection(side) * (Catalog.BaseRadius + 1.2));
+            ctx.DrawEllipse(Brush(WithAlpha(PathColor, 0.75)), null, p, s * 1.6, s * 1.4);
+
+            // Incoming armies tint the patch they will enter through.
+            var incoming = match.Armies.Where(a => a.TargetId == owner.Id && a.Side == side).ToList();
+            if (incoming.Count > 0)
             {
-                var label = ToScreen(dir * (Catalog.BaseRadius + 2.2));
-                double margin = s * 1.2;
-                label = new Point(Math.Clamp(label.X, margin * 2, Bounds.Width - margin * 2), Math.Clamp(label.Y, 90, Bounds.Height - 70));
-                DrawPill(ctx, "from " + other.Name, label, Math.Max(10, s * 0.26), WithAlpha(C(other.Color), 0.85), Colors.White);
+                double pulse = 0.5 + 0.5 * Math.Sin(now * 7);
+                ctx.DrawEllipse(Brush(WithAlpha(C(match.GetPlayer(incoming[0].OwnerId).Color), 0.25 + 0.15 * pulse)), DashedPen(WithAlpha(Danger, 0.8), Math.Max(2, s * 0.07), 2, 1.5), p, s * 1.6, s * 1.4);
             }
+            if (PlannedSide == side)
+                ctx.DrawEllipse(Brush(WithAlpha(Planned, 0.2)), DashedPen(Planned, Math.Max(2, s * 0.07), 2, 1.5), p, s * 1.6, s * 1.4);
         }
         double radius = (Catalog.BaseRadius + 0.6) * s;
         ctx.DrawEllipse(Brush(Color.Parse("#D5EDC2")), null, center, radius, radius * 0.95);

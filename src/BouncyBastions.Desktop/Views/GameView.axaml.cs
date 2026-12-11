@@ -34,6 +34,10 @@ public partial class GameView : UserControl
     private BuildingType? _placement;
     private Hex? _selectedHex;
     private int? _targetId;
+    /// <summary>Side picked for the next attack; null means the side facing us.</summary>
+    private int? _side;
+    private readonly Button[] _sideButtons = new Button[6];
+    private SpriteIcon? _sideCastle;
     private double _shownGold;
     private double _coinBounceStart = double.NegativeInfinity;
     private double _gameOverShownAt = double.NegativeInfinity;
@@ -65,6 +69,7 @@ public partial class GameView : UserControl
 
         BuildCards();
         BuildArmyRows();
+        BuildSidePicker();
         WireButtons();
 
         WorldMap.PlayerClicked += OnPlayerClicked;
@@ -249,8 +254,20 @@ public partial class GameView : UserControl
             return;
         if (!_session.Match.GetPlayer(id).Alive)
             return;
-        _targetId = _targetId == id ? null : id;
+        SetTarget(_targetId == id ? null : id);
     }
+
+    private void SetTarget(int? id)
+    {
+        if (id != _targetId)
+            _side = null;
+        _targetId = id;
+    }
+
+    /// <summary>The side the next army enters the target from: the picked one, else the one facing us.</summary>
+    private int? EffectiveSide => _targetId is int t ? _side ?? _session.Match.DirectSide(_session.LocalPlayerId, t) : null;
+
+    internal void PickSide(int side) => _side = side;
 
     private void WireButtons()
     {
@@ -265,7 +282,7 @@ public partial class GameView : UserControl
         KeepWatchingButton.Click += (_, _) => GameOverOverlay.IsVisible = false;
         AttackViewedButton.Click += (_, _) =>
         {
-            _targetId = _viewedId;
+            SetTarget(_viewedId);
             Toast($"Targeting {_session.Match.GetPlayer(_viewedId).Name}", Info);
         };
         ClearArmyButton.Click += (_, _) => _draft.Clear();
@@ -296,7 +313,7 @@ public partial class GameView : UserControl
             ShowWorld();
             return;
         }
-        var reason = _session.Issue(new SendArmyCommand(_session.LocalPlayerId, target, new Dictionary<UnitType, int>(_draft)));
+        var reason = _session.Issue(new SendArmyCommand(_session.LocalPlayerId, target, new Dictionary<UnitType, int>(_draft), EffectiveSide));
         if (reason != null)
         {
             Toast(reason, Danger);
@@ -372,6 +389,46 @@ public partial class GameView : UserControl
             ToolTip.SetShowDelay(row, 250);
             ArmyRows.Children.Add(row);
         }
+    }
+
+    /// <summary>Six buttons around the target's castle, one per side of its base, each showing the travel time.</summary>
+    private void BuildSidePicker()
+    {
+        const double buttonW = 50, buttonH = 28;
+        double cx = SideCanvas.Width / 2, cy = SideCanvas.Height / 2;
+        for (int i = 0; i < 6; i++)
+        {
+            int side = i;
+            var d = Match.SideDirection(side);
+            var button = new Button
+            {
+                Width = buttonW,
+                Height = buttonH,
+                FontSize = 12,
+                Padding = new Thickness(2),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            button.Classes.Add("pill");
+            button.Click += (_, _) => PickSide(side);
+            Canvas.SetLeft(button, cx + d.X * (cx - buttonW / 2) - buttonW / 2);
+            Canvas.SetTop(button, cy + d.Y * (cy - buttonH / 2) / 0.866 - buttonH / 2);
+            _sideButtons[i] = button;
+            SideCanvas.Children.Add(button);
+        }
+    }
+
+    /// <summary>The target's castle in the middle of the side picker, in the target's color.</summary>
+    private void SetSideCastle(Color color)
+    {
+        if (_sideCastle?.Owner == color)
+            return;
+        if (_sideCastle != null)
+            SideCanvas.Children.Remove(_sideCastle);
+        _sideCastle = new SpriteIcon { Building = BuildingType.Hq, Width = 40, Height = 40, Owner = color, IsHitTestVisible = false };
+        Canvas.SetLeft(_sideCastle, SideCanvas.Width / 2 - 20);
+        Canvas.SetTop(_sideCastle, SideCanvas.Height / 2 - 22);
+        SideCanvas.Children.Add(_sideCastle);
     }
 
     /// <summary>Shift-click adds or removes five at a time.</summary>
@@ -486,7 +543,9 @@ public partial class GameView : UserControl
         BaseMap.PlacementType = _placement;
         BaseMap.SelectedHex = _selectedHex;
         WorldMap.SelectedTargetId = _targetId;
+        WorldMap.SelectedSide = EffectiveSide;
         WorldMap.Draft = _draft;
+        BaseMap.PlannedSide = !_showWorld && _targetId == _viewedId ? EffectiveSide : null;
 
         UpdateViewingBanner();
         UpdateSelection();
@@ -542,19 +601,34 @@ public partial class GameView : UserControl
         ArmyTotalText.Foreground = new SolidColorBrush(cost > _session.Me.Gold ? Danger : InkColor);
 
         if (_targetId is int t && !match.GetPlayer(t).Alive)
-            _targetId = null;
+            SetTarget(null);
 
         string? reason = null;
-        if (_targetId is int target)
+        if (_targetId is int target && EffectiveSide is int side)
         {
-            reason = match.Validate(new SendArmyCommand(_session.LocalPlayerId, target, _draft));
-            double secs = match.TravelSeconds(_session.LocalPlayerId, target, count > 0 ? _draft : new Dictionary<UnitType, int> { [UnitType.Bopper] = 1 });
+            reason = match.Validate(new SendArmyCommand(_session.LocalPlayerId, target, _draft, side));
+            var units = count > 0 ? _draft : new Dictionary<UnitType, int> { [UnitType.Bopper] = 1 };
+            double secs = match.TravelSeconds(_session.LocalPlayerId, target, units, side);
             string line = $"Target: {match.GetPlayer(target).Name} · arrives in {secs:0}s";
             SetText(TargetText, reason == null ? line : $"{line}\n{reason}");
+
+            SidePicker.IsVisible = true;
+            int direct = match.DirectSide(_session.LocalPlayerId, target);
+            SetSideCastle(Gfx.C(match.GetPlayer(target).Color));
+            for (int i = 0; i < 6; i++)
+            {
+                var button = _sideButtons[i];
+                string text = $"{match.TravelSeconds(_session.LocalPlayerId, target, units, i):0}s";
+                if (button.Content as string != text)
+                    button.Content = text;
+                button.Classes.Set("on", i == side);
+                button.FontWeight = i == direct ? FontWeight.Bold : FontWeight.Normal;
+            }
         }
         else
         {
             SetText(TargetText, "Pick a target island on the World map.");
+            SidePicker.IsVisible = false;
         }
         SendButton.IsEnabled = _targetId != null && reason == null;
     }

@@ -111,6 +111,10 @@
                 <Button x:Name="ClearArmyButton" Grid.Column="1" Classes="pill" Content="Clear" FontSize="13" />
               </Grid>
               <TextBlock x:Name="TargetText" FontSize="14" TextWrapping="Wrap" />
+              <StackPanel x:Name="SidePicker" Spacing="2" IsVisible="False">
+                <TextBlock Classes="small" Text="Attack from (flanking takes longer)" />
+                <Canvas x:Name="SideCanvas" Width="170" Height="112" HorizontalAlignment="Center" />
+              </StackPanel>
               <Button x:Name="SendButton" Classes="chunky green" HorizontalAlignment="Stretch" Content="Send army!" />
             </StackPanel>
           </Border>

@@ -79,6 +79,8 @@ public sealed class Army
     public required IReadOnlyDictionary<UnitType, int> Units { get; init; }
     public required long DepartTick { get; init; }
     public required long ArriveTick { get; init; }
+    /// <summary>Side of the target base the army enters from (hex direction index 0-5).</summary>
+    public required int Side { get; init; }
 
     public int Count => Units.Values.Sum();
     public int Value => Units.Sum(kv => Catalog.Units[kv.Key].Cost * kv.Value);

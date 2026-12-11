@@ -25,6 +25,8 @@ public sealed class WorldMapControl : Control
     public GameSession? Session { get; set; }
     public int? SelectedTargetId { get; set; }
     public IReadOnlyDictionary<UnitType, int>? Draft { get; set; }
+    /// <summary>The side of the selected target the next army would enter from.</summary>
+    public int? SelectedSide { get; set; }
 
     /// <summary>Raised when a player's island is clicked; the bool is true for a double click.</summary>
     public event Action<int, bool>? PlayerClicked;
@@ -112,13 +114,19 @@ public sealed class WorldMapControl : Control
             var b = ToScreen(p.WorldPos);
             var pen = DashedPen(WithAlpha(selected ? Accent : Colors.White, selected ? 1 : 0.9), Math.Max(2, s * (selected ? 0.55 : 0.35)), 1.5, 2);
             ctx.DrawLine(pen, a, b);
-            double secs = match.TravelSeconds(me.Id, p.Id, draft);
+            double secs = match.TravelSeconds(me.Id, p.Id, draft, selected ? SelectedSide : null);
             var mid = new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2);
             DrawPill(ctx, $"{secs:0}s", mid, Math.Max(11, s * 1.5), selected ? Accent : Color.Parse("#3D2C4E"), Colors.White);
         }
 
         foreach (var p in players)
             DrawIsland(ctx, p, s, now, match);
+
+        if (SelectedTargetId is int target && SelectedSide is int side)
+        {
+            var c = ToScreen(players[target].WorldPos);
+            DrawSideArrow(ctx, new Point(c.X, c.Y + Math.Sin(now * 1.6 + target) * s * 0.15), IslandRadius * s, side, now);
+        }
 
         foreach (var army in match.Armies)
             DrawArmy(ctx, army, s, now, match);
@@ -214,6 +222,32 @@ public sealed class WorldMapControl : Control
             DrawCenteredText(ctx, $"{p.TowerCount} towers · {p.CountOf(BuildingType.GoldMine)} mines", new Point(c.X, rect.Bottom + Math.Max(9, s * 1.1)),
                 Math.Max(10, s * 1.05), Color.Parse("#3D2C4E"), WithAlpha(Colors.White, 0.85));
         }
+    }
+
+    /// <summary>An arrow on the island's rim, pointing in, at the side the next army will enter from.</summary>
+    private static void DrawSideArrow(DrawingContext ctx, Point c, double r, int side, double now)
+    {
+        var d = Match.SideDirection(side);
+        double bob = 0.08 * r * Math.Sin(now * 6);
+        // The island is an ellipse, so squash the vertical offset to match.
+        var tip = new Point(c.X + d.X * (r * 1.15 + bob), c.Y + d.Y * (r * 0.9 + bob));
+        var outward = new Vector(d.X, d.Y);
+        var normal = new Vector(-d.Y, d.X);
+        double length = r * 0.8, headLength = r * 0.36, headHalf = r * 0.24, shaftHalf = r * 0.09;
+        Point At(double along, double across) => tip + outward * along + normal * across;
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            g.BeginFigure(tip, true);
+            g.LineTo(At(headLength, headHalf));
+            g.LineTo(At(headLength, shaftHalf));
+            g.LineTo(At(length, shaftHalf));
+            g.LineTo(At(length, -shaftHalf));
+            g.LineTo(At(headLength, -shaftHalf));
+            g.LineTo(At(headLength, -headHalf));
+            g.EndFigure(true);
+        }
+        ctx.DrawGeometry(Brush(Accent), Pen(Colors.White, Math.Max(2, r * 0.06)), geo);
     }
 
     private void DrawArmy(DrawingContext ctx, Army army, double s, double now, Match match)

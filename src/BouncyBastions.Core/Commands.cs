@@ -11,7 +11,11 @@ public sealed record PlaceBuildingCommand(int PlayerId, BuildingType Type, Hex H
 
 public sealed record SellBuildingCommand(int PlayerId, Hex Hex) : GameCommand(PlayerId);
 
-public sealed record SendArmyCommand(int PlayerId, int TargetId, IReadOnlyDictionary<UnitType, int> Units) : GameCommand(PlayerId);
+/// <summary>
+/// <paramref name="Side"/> is the side of the target base the army enters from, as a hex
+/// direction index (0-5, see <see cref="Hex.Neighbor"/>). Null takes the side facing the attacker.
+/// </summary>
+public sealed record SendArmyCommand(int PlayerId, int TargetId, IReadOnlyDictionary<UnitType, int> Units, int? Side = null) : GameCommand(PlayerId);
 
 /// <summary>Something that issues commands for one player: an AI now, a remote peer later.</summary>
 public interface IPlayerController

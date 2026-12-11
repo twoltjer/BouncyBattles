@@ -95,6 +95,8 @@ public static class Catalog
     public const double HqBounty = 250;
     public const double SellRefund = 0.5;
     public const int MaxArmySize = 100;
+    /// <summary>Extra travel time per hex side an army swings around from the direct side; the far side costs +50%.</summary>
+    public const double FlankDelayPerStep = 1.0 / 6;
     /// <summary>Total defensive towers (pea, mortar, zapper, goo) a base may hold.</summary>
     public const int MaxTowers = 14;
     /// <summary>Gold Rush: after this many seconds income starts climbing, so late games escalate.</summary>

@@ -93,8 +93,41 @@ public sealed class Match
     public static double ArmySpeed(IReadOnlyDictionary<UnitType, int> units) =>
         units.Where(kv => kv.Value > 0).Select(kv => Catalog.Units[kv.Key].Speed).DefaultIfEmpty(1.4).Min();
 
-    public double TravelSeconds(int from, int to, IReadOnlyDictionary<UnitType, int> units) =>
-        Catalog.TravelSeconds(WorldDistance(from, to), ArmySpeed(units));
+    /// <summary>Travel time to the target, longer when the army swings around to a side other than the direct one.</summary>
+    public double TravelSeconds(int from, int to, IReadOnlyDictionary<UnitType, int> units, int? side = null)
+    {
+        int steps = side is int s ? SideSteps(s, DirectSide(from, to)) : 0;
+        return Catalog.TravelSeconds(WorldDistance(from, to), ArmySpeed(units)) * (1 + Catalog.FlankDelayPerStep * steps);
+    }
+
+    /// <summary>Unit vector from a base's center toward one of its six sides.</summary>
+    public static Vec2 SideDirection(int side) => Hex.Origin.Neighbor(side).ToWorld().Normalized();
+
+    /// <summary>How many sides apart two sides are (0-3).</summary>
+    public static int SideSteps(int a, int b)
+    {
+        int d = ((a - b) % 6 + 6) % 6;
+        return Math.Min(d, 6 - d);
+    }
+
+    /// <summary>The side of <paramref name="to"/>'s base that faces <paramref name="from"/> on the world map.</summary>
+    public int DirectSide(int from, int to)
+    {
+        var dir = _players[from].WorldPos - _players[to].WorldPos;
+        int best = 0;
+        double bestDot = double.NegativeInfinity;
+        for (int i = 0; i < 6; i++)
+        {
+            var sd = SideDirection(i);
+            double dot = sd.X * dir.X + sd.Y * dir.Y;
+            if (dot > bestDot)
+            {
+                bestDot = dot;
+                best = i;
+            }
+        }
+        return best;
+    }
 
     public void Enqueue(GameCommand command) => _pending.Add(command);
 
@@ -163,6 +196,8 @@ public sealed class Match
                     return "Can't attack yourself";
                 if (send.TargetId < 0 || send.TargetId >= _players.Count || !_players[send.TargetId].Alive)
                     return "Pick a target that's still in the game";
+                if (send.Side is < 0 or > 5)
+                    return "Pick a side to attack from";
                 int count = send.Units.Values.Sum();
                 if (count <= 0 || send.Units.Values.Any(v => v < 0))
                     return "Add some units first";
@@ -215,7 +250,8 @@ public sealed class Match
             {
                 var units = send.Units.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value);
                 player.Gold -= ArmyCost(units);
-                double seconds = TravelSeconds(player.Id, send.TargetId, units);
+                int side = send.Side ?? DirectSide(player.Id, send.TargetId);
+                double seconds = TravelSeconds(player.Id, send.TargetId, units, side);
                 var army = new Army
                 {
                     Id = NextId(),
@@ -224,6 +260,7 @@ public sealed class Match
                     Units = units,
                     DepartTick = Tick,
                     ArriveTick = Tick + Math.Max(1, (long)Math.Round(seconds * Catalog.TickRate)),
+                    Side = side,
                 };
                 player.UnitsSent += army.Count;
                 Armies.Add(army);
@@ -307,13 +344,10 @@ public sealed class Match
         }
     }
 
-    /// <summary>Units enter the target base from the side facing the attacker on the world map.</summary>
+    /// <summary>Units enter the target base from the side the attacker picked.</summary>
     private void SpawnArmy(Army army, Player target)
     {
-        var attacker = _players[army.OwnerId];
-        var dir = (attacker.WorldPos - target.WorldPos).Normalized();
-        if (dir == Vec2.Zero)
-            dir = new Vec2(1, 0);
+        var dir = SideDirection(army.Side);
         var side = new Vec2(-dir.Y, dir.X);
         var center = dir * (Catalog.BaseRadius + 0.8);
 

@@ -144,4 +144,38 @@ public class MatchTests
             match.Step();
         Assert.Contains(match.GetPlayer(1).Base.Units, u => u.OwnerId == 0);
     }
+
+    [Fact]
+    public void FlankingArmy_TakesLongerAndEntersFromThePickedSide()
+    {
+        var match = new Match(new MatchSettings { Seed = 5, AiOpponents = 1 });
+        while (match.InPeace)
+            match.Step();
+        match.Human.Gold = 1000;
+        var units = new Dictionary<UnitType, int> { [UnitType.Bopper] = 10 };
+        int direct = match.DirectSide(0, 1);
+        int far = (direct + 3) % 6;
+        Assert.Equal(match.TravelSeconds(0, 1, units) * 1.5, match.TravelSeconds(0, 1, units, far), 6);
+        Assert.Equal(match.TravelSeconds(0, 1, units), match.TravelSeconds(0, 1, units, direct), 6);
+
+        match.Enqueue(new SendArmyCommand(0, 1, units, far));
+        match.Step();
+        var army = match.Armies.First(a => a.OwnerId == 0);
+        Assert.Equal(far, army.Side);
+        while (match.Tick <= army.ArriveTick)
+            match.Step();
+
+        var dir = Match.SideDirection(far);
+        Assert.All(match.GetPlayer(1).Base.Units.Where(u => u.OwnerId == 0), u => Assert.True(u.Pos.X * dir.X + u.Pos.Y * dir.Y > Catalog.BaseRadius - 1));
+    }
+
+    [Fact]
+    public void SendArmy_RejectsAnUnknownSide()
+    {
+        var match = new Match(new MatchSettings { Seed = 5, AiOpponents = 1 });
+        while (match.InPeace)
+            match.Step();
+        match.Human.Gold = 1000;
+        Assert.NotNull(match.Validate(new SendArmyCommand(0, 1, new Dictionary<UnitType, int> { [UnitType.Bopper] = 1 }, 6)));
+    }
 }
