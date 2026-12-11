@@ -12,7 +12,7 @@
 
         <StackPanel Spacing="6">
           <TextBlock Classes="h2" Text="Your name" />
-          <TextBox x:Name="NameBox" Text="You" MaxLength="16" FontSize="16" CornerRadius="12" />
+          <TextBox x:Name="NameBox" Watermark="Type your name" MaxLength="16" FontSize="16" CornerRadius="12" />
         </StackPanel>
 
         <StackPanel Spacing="6">
