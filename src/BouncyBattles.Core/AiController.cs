@@ -63,6 +63,9 @@ public sealed class AiController : IPlayerController
         _lastEarned = me.GoldEarned;
         // During peace most income goes to the base; the rest saves up for the first wave.
         double share = match.InPeace ? (1 + _baseShare) / 2 : _baseShare;
+        // With every tower slot used, only upgrades are left to buy, so lean on the army.
+        if (me.TowerCount >= Catalog.MaxTowers)
+            share *= 0.5;
         _baseWallet += earned * share;
         _armyWallet += earned * (1 - share);
 
@@ -97,9 +100,21 @@ public sealed class AiController : IPlayerController
             choice = BuildingType.Wall;
         else if (towers < Catalog.MaxTowers)
             choice = PickTower(match, me);
+        else if (PickUpgrade(match, me) is { } upgrade)
+        {
+            // Base is full: make the towers that counter our attackers stronger.
+            int upCost = Catalog.UpgradeCost(upgrade.Type, upgrade.Level);
+            if (budget < upCost)
+                return;
+            match.Enqueue(new UpgradeBuildingCommand(PlayerId, upgrade.Hex));
+            double fromBaseWallet = Math.Min(upCost, _baseWallet);
+            _baseWallet -= fromBaseWallet;
+            _armyWallet -= upCost - fromBaseWallet;
+            return;
+        }
         else
         {
-            // Base is full: what the base wallet can't use goes to the army.
+            // Base is full and maxed out: what the base wallet can't use goes to the army.
             if (_baseWallet > 150)
             {
                 _armyWallet += _baseWallet - 150;
@@ -130,6 +145,10 @@ public sealed class AiController : IPlayerController
         if (target == null)
             return;
 
+        // Trickling small armies into a big, upgraded base just feeds it bounty; save up instead.
+        if (_armyWallet < target.DefenseValue * 0.7 * _smartness)
+            return;
+
         var army = ComposeArmy(target, Math.Min(_armyWallet, me.Gold));
         if (army.Count == 0)
             return;
@@ -140,27 +159,49 @@ public sealed class AiController : IPlayerController
     }
 
 
-    private BuildingType PickTower(Match match, Player me)
+    /// <summary>Threat by unit type: what has hit us, plus what's on the way (counted double).</summary>
+    private Dictionary<UnitType, double> Threat(Match match, Player me)
     {
-        // Threat by unit type: what has hit us, plus what's on the way (counted double).
         var threat = new Dictionary<UnitType, double>(me.ThreatsSeen);
         foreach (var a in match.Armies.Where(a => a.TargetId == PlayerId))
             foreach (var (t, n) in a.Units)
                 threat[t] = threat.GetValueOrDefault(t) + 2 * n * Catalog.Units[t].Cost;
         foreach (var u in me.Base.Units)
             threat[u.Type] = threat.GetValueOrDefault(u.Type) + u.Def.Cost;
+        return threat;
+    }
 
+    /// <summary>How well a tower type answers the threats we face.</summary>
+    private double CounterScore(BuildingType tower, Dictionary<UnitType, double> threat)
+    {
         double total = threat.Values.Sum() + 1;
+        double score = 0;
+        foreach (var rule in Catalog.GoodAgainst(tower))
+            score += 3 * threat.GetValueOrDefault(rule.Unit) / total * _smartness;
+        foreach (var rule in Catalog.CountersOf(tower))
+            score -= 1.5 * threat.GetValueOrDefault(rule.Unit) / total * _smartness;
+        return score;
+    }
+
+    /// <summary>The tower most worth upgrading: one that counters our attackers, lowest level first.</summary>
+    private Building? PickUpgrade(Match match, Player me)
+    {
+        var threat = Threat(match, me);
+        return me.Base.Buildings.Values
+            .Where(b => Catalog.CanUpgrade(b.Type) && b.Level < Catalog.MaxLevel)
+            .OrderByDescending(b => CounterScore(b.Type, threat) - b.Level * 0.5 + _rng.Range(0, 0.3))
+            .FirstOrDefault();
+    }
+
+    private BuildingType PickTower(Match match, Player me)
+    {
+        var threat = Threat(match, me);
         var options = new[] { BuildingType.PeaShooter, BuildingType.Mortar, BuildingType.Zapper, BuildingType.GooTower };
         BuildingType best = BuildingType.PeaShooter;
         double bestScore = double.MinValue;
         foreach (var tower in options)
         {
-            double score = tower == BuildingType.PeaShooter ? 1.0 : 0.6;
-            foreach (var rule in Catalog.GoodAgainst(tower))
-                score += 3 * threat.GetValueOrDefault(rule.Unit) / total * _smartness;
-            foreach (var rule in Catalog.CountersOf(tower))
-                score -= 1.5 * threat.GetValueOrDefault(rule.Unit) / total * _smartness;
+            double score = (tower == BuildingType.PeaShooter ? 1.0 : 0.6) + CounterScore(tower, threat);
             // Goo does no damage; don't stack too many of it.
             if (tower == BuildingType.GooTower && me.CountOf(BuildingType.GooTower) * 2 >= me.Base.Buildings.Count / 3)
                 score -= 1;
@@ -265,7 +306,7 @@ public sealed class AiController : IPlayerController
 
     private Dictionary<UnitType, int> ComposeArmy(Player target, double budget)
     {
-        var towers = target.Base.Buildings.Values.GroupBy(b => b.Type).ToDictionary(g => g.Key, g => g.Sum(b => b.Def.Cost) / 100.0);
+        var towers = target.Base.Buildings.Values.GroupBy(b => b.Type).ToDictionary(g => g.Key, g => g.Sum(b => b.Invested) / 100.0);
         var scores = new Dictionary<UnitType, double>();
         foreach (var unit in Catalog.Trainable)
         {

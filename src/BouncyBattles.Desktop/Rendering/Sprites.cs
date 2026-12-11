@@ -25,6 +25,8 @@ public struct BuildingPose
     public int Connections;
     /// <summary>Patching itself up after a quiet spell; draws rising sparkles.</summary>
     public bool Healing;
+    /// <summary>Tower level: each level above 1 makes the top chunkier and adds a gold pip.</summary>
+    public int Level = 1;
 
     public BuildingPose() { }
 }
@@ -255,9 +257,10 @@ public static class Sprites
         if (type == BuildingType.Wall)
             return;
 
-        // The part on top bounces; the stonework stays put.
+        // The part on top bounces; the stonework stays put. Upgraded tops are chunkier.
         var top = new Point(c.X, c.Y - MasonryHeight * s);
-        using (ctx.PushTransform(Anchor(top, pose)))
+        double grow = 1 + 0.08 * (pose.Level - 1);
+        using (ctx.PushTransform(Matrix.CreateScale(grow, grow) * Anchor(top, pose)))
         {
             var def = Catalog.Buildings[type];
             var body = Mix(C(def.Color), Colors.White, pose.Flash * 0.85);
@@ -270,6 +273,26 @@ public static class Sprites
                 case BuildingType.Zapper: DrawZapper(ctx, s, body, pen, pose); break;
                 case BuildingType.GooTower: DrawGoo(ctx, s, body, pen, pose); break;
             }
+        }
+
+        if (pose.Level > 1)
+            DrawLevelPips(ctx, c, s, pose.Level);
+    }
+
+    private static readonly Color PipGold = Color.Parse("#FFC83D");
+
+    /// <summary>One gold diamond per level above 1, on the front of the plinth.</summary>
+    private static void DrawLevelPips(DrawingContext ctx, Point c, double s, int level)
+    {
+        int n = level - 1;
+        double r = s * 0.1;
+        double y = c.Y - MasonryHeight * s * 0.3 + s * 0.08;
+        var pen = Pen(Ink, Math.Max(1.2, s * 0.03));
+        for (int i = 0; i < n; i++)
+        {
+            double x = c.X + (i - (n - 1) / 2.0) * r * 2.1;
+            ctx.DrawGeometry(Brush(PipGold), pen, Poly(new Point(x, y - r), new Point(x + r * 0.8, y), new Point(x, y + r), new Point(x - r * 0.8, y)));
+            ctx.DrawEllipse(Brush(WithAlpha(Colors.White, 0.8)), null, new Point(x - r * 0.2, y - r * 0.3), r * 0.18, r * 0.18);
         }
     }
 

@@ -11,6 +11,8 @@ public sealed record PlaceBuildingCommand(int PlayerId, BuildingType Type, Hex H
 
 public sealed record SellBuildingCommand(int PlayerId, Hex Hex) : GameCommand(PlayerId);
 
+public sealed record UpgradeBuildingCommand(int PlayerId, Hex Hex) : GameCommand(PlayerId);
+
 /// <summary>
 /// <paramref name="Side"/> is the side of the target base the army enters from, as a hex
 /// direction index (0-5, see <see cref="Hex.Neighbor"/>). Null takes the side facing the attacker.

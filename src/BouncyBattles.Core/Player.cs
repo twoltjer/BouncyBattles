@@ -37,7 +37,7 @@ public sealed class Player
 
     public int TowerCount => Base.Buildings.Values.Count(b => b.Def.IsDefense);
 
-    public double DefenseValue => Base.Buildings.Values.Where(b => b.Def.IsDefense).Sum(b => b.Def.Cost * b.Hp / b.Def.MaxHp);
+    public double DefenseValue => Base.Buildings.Values.Where(b => b.Def.IsDefense).Sum(b => b.Invested * b.Hp / b.Def.MaxHp);
 }
 
 public static class WorldMap

@@ -152,6 +152,29 @@ public class MatchTests
     }
 
     [Fact]
+    public void Upgrading_ATower_RaisesItsLevelUpToTheMax()
+    {
+        var match = new Match(new MatchSettings { Seed = 3 });
+        match.Human.Gold = 1000;
+        var hex = new Hex(2, 0);
+        match.Enqueue(new PlaceBuildingCommand(0, BuildingType.PeaShooter, hex));
+        match.Step();
+        var pea = match.Human.Base.Buildings[hex];
+        double baseCooldown = pea.Def.Cooldown;
+
+        match.Enqueue(new UpgradeBuildingCommand(0, hex));
+        match.Enqueue(new UpgradeBuildingCommand(0, hex));
+        match.Step();
+
+        Assert.Equal(Catalog.MaxLevel, pea.Level);
+        Assert.True(pea.Def.Cooldown < baseCooldown);
+        Assert.Equal(pea.Def.MaxHp, pea.Hp);
+        Assert.Equal(60 + 60 + 90, pea.Invested);
+        Assert.NotNull(match.Validate(new UpgradeBuildingCommand(0, hex)));
+        Assert.NotNull(match.Validate(new UpgradeBuildingCommand(0, Hex.Origin)));
+    }
+
+    [Fact]
     public void EachGoldMine_CostsMoreThanTheLast()
     {
         var match = new Match(new MatchSettings { Seed = 3 });

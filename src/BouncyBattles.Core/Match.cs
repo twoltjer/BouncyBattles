@@ -180,6 +180,18 @@ public sealed class Match
                     return "Not enough gold";
                 return null;
             }
+            case UpgradeBuildingCommand up:
+            {
+                if (!player.Base.Buildings.TryGetValue(up.Hex, out var b))
+                    return "Nothing to upgrade";
+                if (!Catalog.CanUpgrade(b.Type))
+                    return "Only towers can be upgraded";
+                if (b.Level >= Catalog.MaxLevel)
+                    return "Already fully upgraded";
+                if (player.Gold < Catalog.UpgradeCost(b.Type, b.Level))
+                    return "Not enough gold";
+                return null;
+            }
             case SellBuildingCommand sell:
             {
                 if (!player.Base.Buildings.TryGetValue(sell.Hex, out var b))
@@ -230,15 +242,32 @@ public sealed class Match
         switch (command)
         {
             case PlaceBuildingCommand place:
-                player.Gold -= player.CostOf(place.Type);
+            {
+                int cost = player.CostOf(place.Type);
+                player.Gold -= cost;
                 var b = AddBuilding(player, place.Type, place.Hex);
+                b.Invested = cost;
                 Emit(new BuildingPlacedEvent(Tick, player.Id, b.Id, b.Type, b.Hex));
                 break;
+            }
+
+            case UpgradeBuildingCommand up:
+            {
+                var b = player.Base.Buildings[up.Hex];
+                int cost = Catalog.UpgradeCost(b.Type, b.Level);
+                player.Gold -= cost;
+                double health = b.Hp / b.Def.MaxHp;
+                b.Level++;
+                b.Hp = health * b.Def.MaxHp;
+                b.Invested += cost;
+                Emit(new BuildingUpgradedEvent(Tick, player.Id, b.Id, b.Type, b.Hex, b.Level));
+                break;
+            }
 
             case SellBuildingCommand sell:
             {
                 var sold = player.Base.Buildings[sell.Hex];
-                int refund = (int)(sold.Def.Cost * Catalog.SellRefund * sold.Hp / sold.Def.MaxHp);
+                int refund = (int)(sold.Invested * Catalog.SellRefund * sold.Hp / sold.Def.MaxHp);
                 player.Gold += refund;
                 player.Base.Buildings.Remove(sell.Hex);
                 player.Base.Version++;
@@ -714,7 +743,7 @@ public sealed class Match
         owner.Base.Buildings.Remove(b.Hex);
         owner.Base.Version++;
         var attacker = _players[attackerId];
-        int loot = (int)(b.Def.Cost * Catalog.LootShare);
+        int loot = (int)(b.Invested * Catalog.LootShare);
         if (b.Type == BuildingType.Hq)
             loot = (int)Catalog.HqBounty + (int)(owner.Gold * 0.5);
         if (attacker.Alive)

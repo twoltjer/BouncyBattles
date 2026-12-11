@@ -208,6 +208,10 @@ public partial class GameView : UserControl
                 _showFps = !_showFps;
                 e.Handled = true;
                 break;
+            case Key.U:
+                UpgradeSelected();
+                e.Handled = true;
+                break;
         }
     }
 
@@ -287,6 +291,7 @@ public partial class GameView : UserControl
         };
         ClearArmyButton.Click += (_, _) => _draft.Clear();
         SendButton.Click += (_, _) => SendArmy();
+        UpgradeButton.Click += (_, _) => UpgradeSelected();
         SellButton.Click += (_, _) =>
         {
             if (_selectedHex is Hex h)
@@ -297,6 +302,15 @@ public partial class GameView : UserControl
                 _selectedHex = null;
             }
         };
+    }
+
+    internal void UpgradeSelected()
+    {
+        if (_selectedHex is not Hex h || _viewedId != _session.LocalPlayerId || _showWorld)
+            return;
+        var reason = _session.Issue(new UpgradeBuildingCommand(_session.LocalPlayerId, h));
+        if (reason != null)
+            Toast(reason, Danger);
     }
 
     private void SetSpeed(double speed)
@@ -584,11 +598,22 @@ public partial class GameView : UserControl
         SelectionCard.IsVisible = true;
         SetText(SelectionTitle, b.Def.Name);
         string healing = b.IsHealing(_session.Match.Tick) ? " Healing." : "";
-        SetText(SelectionText, $"{b.Hp:0}/{b.Def.MaxHp:0} HP.{healing} {b.Def.Blurb}");
+        string level = Catalog.CanUpgrade(b.Type) ? $"Level {b.Level} of {Catalog.MaxLevel}. " : "";
+        SetText(SelectionText, $"{level}{b.Hp:0}/{b.Def.MaxHp:0} HP.{healing} {b.Def.Blurb}");
         bool canSell = _viewedId == _session.LocalPlayerId && b.Type != BuildingType.Hq;
         SellButton.IsVisible = canSell;
         if (canSell)
-            SellButton.Content = $"Sell +${(int)(b.Def.Cost * Catalog.SellRefund * b.Hp / b.Def.MaxHp)}";
+            SellButton.Content = $"Sell +${(int)(b.Invested * Catalog.SellRefund * b.Hp / b.Def.MaxHp)}";
+
+        bool canUpgrade = canSell && Catalog.CanUpgrade(b.Type) && b.Level < Catalog.MaxLevel;
+        UpgradeButton.IsVisible = canUpgrade;
+        if (canUpgrade)
+        {
+            int cost = Catalog.UpgradeCost(b.Type, b.Level);
+            UpgradeButton.Content = $"Upgrade ${cost}";
+            UpgradeButton.Foreground = new SolidColorBrush(_session.Me.Gold >= cost ? InkColor : Danger);
+            ToolTip.SetTip(UpgradeButton, $"Level {b.Level + 1}: {Catalog.UpgradeBlurb(b.Type)} (U)");
+        }
     }
 
     private void UpdateArmyPanel()

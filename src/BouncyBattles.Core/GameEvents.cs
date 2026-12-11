@@ -11,6 +11,8 @@ public abstract record BaseEvent(long Tick, int BaseId) : GameEvent(Tick);
 
 public sealed record BuildingPlacedEvent(long Tick, int BaseId, int BuildingId, BuildingType Type, Hex Hex) : BaseEvent(Tick, BaseId);
 
+public sealed record BuildingUpgradedEvent(long Tick, int BaseId, int BuildingId, BuildingType Type, Hex Hex, int Level) : BaseEvent(Tick, BaseId);
+
 public sealed record BuildingSoldEvent(long Tick, int BaseId, BuildingType Type, Hex Hex, int Refund) : BaseEvent(Tick, BaseId);
 
 public sealed record BuildingDamagedEvent(long Tick, int BaseId, int BuildingId, double Amount) : BaseEvent(Tick, BaseId);

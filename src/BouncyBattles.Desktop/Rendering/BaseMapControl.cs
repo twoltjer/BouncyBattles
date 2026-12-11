@@ -446,7 +446,7 @@ public sealed class BaseMapControl : Control
         var pose = new BuildingPose
         {
             Time = now + b.Id * 0.37, Facing = b.Facing, HpFraction = b.Hp / b.Def.MaxHp,
-            Connections = ConnectionMask(bs, b.Hex, b.Type), Healing = b.IsHealing(tick),
+            Connections = ConnectionMask(bs, b.Hex, b.Type), Healing = b.IsHealing(tick), Level = b.Level,
         };
 
         double pop = now - anim.PopStart;
@@ -484,8 +484,9 @@ public sealed class BaseMapControl : Control
             double phase = (time * 0.7 + i / 3.0) % 1;
             double alpha = Math.Sin(phase * Math.PI);
             var p = new Point(c.X + (i - 1) * s * 0.2 + Math.Sin(time * 2 + i) * s * 0.04, c.Y - top * 0.3 - phase * top * 0.8);
-            double r = s * 0.055;
-            var pen = Pen(WithAlpha(HealGreen, alpha), Math.Max(1.5, s * 0.035));
+            double r = s * 0.085;
+            ctx.DrawEllipse(Brush(WithAlpha(Colors.White, alpha * 0.55)), null, p, r * 1.3, r * 1.3);
+            var pen = Pen(WithAlpha(HealGreen, alpha), Math.Max(2, s * 0.05));
             ctx.DrawLine(pen, new Point(p.X - r, p.Y), new Point(p.X + r, p.Y));
             ctx.DrawLine(pen, new Point(p.X, p.Y - r), new Point(p.X, p.Y + r));
         }

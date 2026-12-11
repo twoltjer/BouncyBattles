@@ -109,6 +109,59 @@ public static class Catalog
     /// <summary>Income multiplier at a given match time.</summary>
     public static double IncomeMultiplier(double seconds) =>
         seconds < GoldRushStart ? 1 : 1 + GoldRushBonus * (1 + Math.Floor((seconds - GoldRushStart) / GoldRushStep));
+    /// <summary>Towers start at level 1 and can be upgraded up to this level.</summary>
+    public const int MaxLevel = 3;
+
+    public static bool CanUpgrade(BuildingType type) => Buildings[type].IsDefense;
+
+    /// <summary>Gold to take a tower from <paramref name="level"/> to the next level: its price, then 1.5 times its price.</summary>
+    public static int UpgradeCost(BuildingType type, int level) => level switch
+    {
+        1 => Buildings[type].Cost,
+        2 => Buildings[type].Cost * 3 / 2,
+        _ => 0,
+    };
+
+    /// <summary>What the next level adds, for tooltips.</summary>
+    public static string UpgradeBlurb(BuildingType type) => type switch
+    {
+        BuildingType.PeaShooter => "Fires much faster.",
+        BuildingType.Mortar => "Bigger, harder-hitting shells.",
+        BuildingType.Zapper => "Even bigger zaps that reach further.",
+        BuildingType.GooTower => "Stickier goo that lasts longer and spreads wider.",
+        _ => "",
+    };
+
+    private static readonly Dictionary<(BuildingType, int), (BuildingDef Base, BuildingDef Leveled)> LevelCache = [];
+
+    /// <summary>
+    /// A tower's stats at a level. Each level doubles down on what the tower is already
+    /// good at, and adds 20% max HP.
+    /// </summary>
+    public static BuildingDef Leveled(BuildingType type, int level)
+    {
+        var def = Buildings[type];
+        if (level <= 1)
+            return def;
+        lock (LevelCache)
+        {
+            if (LevelCache.TryGetValue((type, level), out var hit) && ReferenceEquals(hit.Base, def))
+                return hit.Leveled;
+            int i = Math.Min(level, MaxLevel) - 2; // 0 for level 2, 1 for level 3
+            var leveled = def with { MaxHp = def.MaxHp * (1 + 0.2 * (i + 1)) };
+            leveled = type switch
+            {
+                BuildingType.PeaShooter => leveled with { Cooldown = def.Cooldown * (i == 0 ? 0.75 : 0.55), Damage = def.Damage * (i == 0 ? 1.05 : 1.1) },
+                BuildingType.Mortar => leveled with { Damage = def.Damage * (i == 0 ? 1.25 : 1.5), SplashRadius = def.SplashRadius * (i == 0 ? 1.15 : 1.3), Range = def.Range + 0.5 * i },
+                BuildingType.Zapper => leveled with { Damage = def.Damage * (i == 0 ? 1.35 : 1.7), Range = def.Range + 0.25 * (i + 1) },
+                BuildingType.GooTower => leveled with { SlowFactor = Math.Min(0.8, def.SlowFactor + 0.04 * (i + 1)), SlowDuration = def.SlowDuration * (i == 0 ? 1.25 : 1.5), Range = def.Range + 0.25 * (i + 1) },
+                _ => leveled,
+            };
+            LevelCache[(type, level)] = (def, leveled);
+            return leveled;
+        }
+    }
+
     /// <summary>Buildings other than the castle start healing this long after their last hit.</summary>
     public const double HealDelaySeconds = 8;
     /// <summary>Share of max HP a healing building gets back per second.</summary>

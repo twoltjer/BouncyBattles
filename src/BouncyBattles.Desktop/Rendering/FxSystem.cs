@@ -100,6 +100,13 @@ public sealed class FxSystem
                 Poof(p.BaseId, p.Hex.ToWorld() + new Vec2(0, 0.25), Color.Parse("#E9DCC9"), 10, 1.2, 0.07);
                 break;
 
+            case BuildingUpgradedEvent up:
+                Anim(up.BuildingId).PopStart = Now;
+                Poof(up.BaseId, up.Hex.ToWorld() + new Vec2(0, 0.1), Color.Parse("#FFD93D"), 14, 1.8, 0.06);
+                AddRing(up.BaseId, up.Hex.ToWorld(), 0.1, 0.9, Color.Parse("#FFD93D"), 0.45, 5);
+                Text(up.BaseId, up.Hex.ToWorld(), $"Lv {up.Level}!", Color.Parse("#FFB703"), 18);
+                break;
+
             case BuildingSoldEvent sold:
                 Poof(sold.BaseId, sold.Hex.ToWorld(), Color.Parse("#FFD93D"), 12, 1.5, 0.06);
                 Text(sold.BaseId, sold.Hex.ToWorld(), $"+{sold.Refund}", Color.Parse("#FFB703"), 18);

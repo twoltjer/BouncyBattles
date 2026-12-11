@@ -94,9 +94,10 @@
 
           <Border x:Name="SelectionCard" Classes="card" IsVisible="False">
             <StackPanel Spacing="6">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock x:Name="SelectionTitle" Classes="h2" />
-                <Button x:Name="SellButton" Grid.Column="1" Classes="pill" FontSize="13" />
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock x:Name="SelectionTitle" Classes="h2" VerticalAlignment="Center" />
+                <Button x:Name="UpgradeButton" Grid.Column="1" Classes="pill" FontSize="13" Margin="0,0,6,0" />
+                <Button x:Name="SellButton" Grid.Column="2" Classes="pill" FontSize="13" />
               </Grid>
               <TextBlock x:Name="SelectionText" TextWrapping="Wrap" FontSize="13" />
             </StackPanel>

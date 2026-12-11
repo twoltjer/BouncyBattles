@@ -11,8 +11,13 @@ public sealed class Building
     /// <summary>Angle (radians) the tower last aimed at, for drawing.</summary>
     public double Facing { get; set; } = -Math.PI / 2;
     public long LastDamagedTick { get; set; }
+    /// <summary>1 when built; towers can be upgraded up to <see cref="Catalog.MaxLevel"/>.</summary>
+    public int Level { get; set; } = 1;
+    /// <summary>Gold spent on this building, upgrades included. Selling refunds and destroying loots a share of it.</summary>
+    public int Invested { get; set; }
 
-    public BuildingDef Def => Catalog.Buildings[Type];
+    /// <summary>Stats at the building's current level.</summary>
+    public BuildingDef Def => Catalog.Leveled(Type, Level);
     public Vec2 Pos => Hex.ToWorld();
     public bool Alive => Hp > 0;
 
