@@ -13,9 +13,21 @@ public sealed class BaseMapControl : Control
     private const double ViewRadius = 7.8;
     private static readonly double HexCorner = 1 / Math.Sqrt(3);
 
-    private static readonly Color[] TileColors = [Color.Parse("#BFEAB0"), Color.Parse("#B2E3A3"), Color.Parse("#C9F0BB")];
-    private static readonly Color FieldColor = Color.Parse("#E8F5D6");
-    private static readonly Color PathColor = Color.Parse("#F3E3C3");
+    private static readonly Color TileColor = Color.Parse("#C2EBB2");
+    private static readonly Color Grass = Color.Parse("#A3DB8F");
+    private static readonly Color Sand = Color.Parse("#F7E2B5");
+    private static readonly Color WetSand = Color.Parse("#E9CF98");
+    private static readonly Color Shallows = Color.Parse("#B4E6F6");
+    private static readonly Color Sea = Color.Parse("#8FD6F2");
+    private static readonly Color Wood = Color.Parse("#B98A5E");
+    private static readonly Color WoodDark = Color.Parse("#8A6243");
+    private static readonly Color DeadTint = Color.Parse("#C8C2CC");
+
+    // Island outline radii (world units, measured to the middle of each flat side) for each layer.
+    private const double GrassApothem = 6.05;
+    private const double BeachApothem = 7.75;
+    private const double WetApothem = 7.95;
+    private const double ShallowsApothem = 8.7;
     private static readonly Color Danger = Color.Parse("#FF3B3B");
     private static readonly Color Planned = Color.Parse("#FF5D8F");
 
@@ -125,7 +137,7 @@ public sealed class BaseMapControl : Control
 
     private void RenderCore(DrawingContext ctx)
     {
-        ctx.FillRectangle(Brush(FieldColor), new Rect(Bounds.Size));
+        ctx.FillRectangle(Brush(Sea), new Rect(Bounds.Size));
         if (Session is null)
             return;
 
@@ -140,16 +152,16 @@ public sealed class BaseMapControl : Control
 
         DrawGround(ctx, owner, s);
 
-        // Hex tiles
+        // Hex tiles: every buildable hex looks the same.
         var hexGeo = HexGeometry(s);
+        var tile = owner.Alive ? TileColor : Mix(TileColor, DeadTint, 0.7);
+        var tileBrush = Brush(tile);
+        var tilePen = Pen(Lighten(tile, 0.35), Math.Max(1, s * 0.03));
         foreach (var h in Hex.Spiral(Catalog.BaseRadius))
         {
             var c = ToScreen(h.ToWorld());
-            var color = TileColors[(((h.Q * 7 + h.R * 13 + h.Q * h.R) % 3) + 3) % 3];
-            if (!owner.Alive)
-                color = Mix(color, Color.Parse("#C8C2CC"), 0.7);
             using (ctx.PushTransform(Matrix.CreateTranslation(c.X, c.Y)))
-                ctx.DrawGeometry(Brush(color), Pen(Lighten(color, 0.35), Math.Max(1, s * 0.03)), hexGeo);
+                ctx.DrawGeometry(tileBrush, tilePen, hexGeo);
         }
 
         // Selection and placement previews
@@ -266,18 +278,39 @@ public sealed class BaseMapControl : Control
         }
     }
 
+    /// <summary>
+    /// The base is an island: sea with waves, shallows, a sandy beach with a dock at each of the
+    /// six landing points, and grass under the buildable hexes.
+    /// </summary>
     private void DrawGround(DrawingContext ctx, Player owner, double s)
     {
-        // Soft dirt patches on the six sides attackers can march in from.
-        var center = ToScreen(Vec2.Zero);
         var match = Session!.Match;
         double now = Session.VisualTime;
+        var center = ToScreen(Vec2.Zero);
+        Color Tint(Color c) => owner.Alive ? c : Mix(c, DeadTint, 0.6);
+
+        DrawWaves(ctx, now);
+
+        using (ctx.PushTransform(Matrix.CreateTranslation(center.X, center.Y)))
+        {
+            // Shallows and a foam line that breathes in and out
+            double swell = 1 + 0.012 * Math.Sin(now * 1.4);
+            ctx.DrawGeometry(Brush(Shallows), null, IslandShape(owner.Id, ShallowsApothem * swell, s));
+            ctx.DrawGeometry(null, Pen(WithAlpha(Colors.White, 0.7), Math.Max(2, s * 0.08)), IslandShape(owner.Id, (WetApothem + 0.25) * swell, s));
+
+            // Docks reach from the beach into the water at the six landing points.
+            for (int side = 0; side < 6; side++)
+                DrawDock(ctx, Match.SideDirection(side), s, owner.Alive);
+
+            ctx.DrawGeometry(Brush(Tint(WetSand)), null, IslandShape(owner.Id, WetApothem, s));
+            ctx.DrawGeometry(Brush(Tint(Sand)), null, IslandShape(owner.Id, BeachApothem, s));
+            ctx.DrawGeometry(Brush(Tint(Grass)), Pen(Tint(Darken(Grass, 0.12)), Math.Max(1.5, s * 0.05)), IslandShape(owner.Id, GrassApothem, s));
+        }
+
+        // Landing points: highlighted when an army is on its way, or when you plan to land there.
         for (int side = 0; side < 6; side++)
         {
             var p = ToScreen(Match.SideDirection(side) * (Catalog.BaseRadius + 1.2));
-            ctx.DrawEllipse(Brush(WithAlpha(PathColor, 0.75)), null, p, s * 1.6, s * 1.4);
-
-            // Incoming armies tint the patch they will enter through.
             var incoming = match.Armies.Where(a => a.TargetId == owner.Id && a.Side == side).ToList();
             if (incoming.Count > 0)
             {
@@ -287,8 +320,98 @@ public sealed class BaseMapControl : Control
             if (PlannedSide == side)
                 ctx.DrawEllipse(Brush(WithAlpha(Planned, 0.2)), DashedPen(Planned, Math.Max(2, s * 0.07), 2, 1.5), p, s * 1.6, s * 1.4);
         }
-        double radius = (Catalog.BaseRadius + 0.6) * s;
-        ctx.DrawEllipse(Brush(Color.Parse("#D5EDC2")), null, center, radius, radius * 0.95);
+    }
+
+    private readonly Dictionary<(int Owner, double Apothem, double Scale), StreamGeometry> _islandShapes = [];
+
+    /// <summary>
+    /// A rounded hexagon, centered on the origin in screen units, with its corners on the six landing
+    /// sides. Each owner's coast gets a slightly different wobble.
+    /// </summary>
+    private StreamGeometry IslandShape(int owner, double apothem, double s)
+    {
+        var key = (owner, Math.Round(apothem, 3), Math.Round(s, 2));
+        if (_islandShapes.TryGetValue(key, out var cached))
+            return cached;
+        if (_islandShapes.Count > 64)
+            _islandShapes.Clear();
+
+        const int points = 120;
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            for (int i = 0; i < points; i++)
+            {
+                double ang = 2 * Math.PI * i / points;
+                // Angle from the middle of the nearest flat side (flats sit between the corners at 0, 60, ... degrees).
+                double fromFlat = (ang % (Math.PI / 3)) - Math.PI / 6;
+                double r = apothem / Math.Pow(Math.Cos(fromFlat), 0.6);
+                r *= 1 + 0.018 * Math.Sin(3 * ang + owner * 1.7) + 0.012 * Math.Sin(7 * ang + owner * 2.9);
+                var p = new Point(Math.Cos(ang) * r * s, Math.Sin(ang) * r * s);
+                if (i == 0)
+                    g.BeginFigure(p, true);
+                else
+                    g.LineTo(p);
+            }
+            g.EndFigure(true);
+        }
+        _islandShapes[key] = geo;
+        return geo;
+    }
+
+    /// <summary>A short wooden pier from the beach out into the water, in island-centered screen units.</summary>
+    private static void DrawDock(DrawingContext ctx, Vec2 dir, double s, bool alive)
+    {
+        var along = new Vector(dir.X, dir.Y);
+        var across = new Vector(-dir.Y, dir.X);
+        double start = (BeachApothem / Math.Pow(Math.Cos(Math.PI / 6), 0.6) - 0.6) * s;
+        double end = start + 1.5 * s;
+        double half = 0.28 * s;
+        var wood = alive ? Wood : Mix(Wood, DeadTint, 0.6);
+        var dark = alive ? WoodDark : Mix(WoodDark, DeadTint, 0.6);
+
+        Point At(double a, double b) => new(along.X * a + across.X * b, along.Y * a + across.Y * b);
+
+        // Posts at the far end
+        foreach (double side in new[] { -1.0, 1.0 })
+            ctx.DrawEllipse(Brush(dark), null, At(end - 0.1 * s, side * half * 0.9) + new Vector(0, 0.12 * s), 0.11 * s, 0.07 * s);
+
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            g.BeginFigure(At(start, half), true);
+            g.LineTo(At(end, half));
+            g.LineTo(At(end, -half));
+            g.LineTo(At(start, -half));
+            g.EndFigure(true);
+        }
+        ctx.DrawGeometry(Brush(wood), Pen(dark, Math.Max(1.5, s * 0.04)), geo);
+
+        // Plank seams
+        var seam = Pen(WithAlpha(dark, 0.6), Math.Max(1, s * 0.02));
+        for (double d = start + 0.3 * s; d < end - 0.05 * s; d += 0.3 * s)
+            ctx.DrawLine(seam, At(d, half), At(d, -half));
+    }
+
+    /// <summary>The same drifting wave marks as the world map.</summary>
+    private void DrawWaves(DrawingContext ctx, double now)
+    {
+        var pen = Pen(WithAlpha(Colors.White, 0.25), 2);
+        double step = 46;
+        for (double y = 20; y < Bounds.Height; y += step)
+            for (double x = ((y / step) % 2) * 40; x < Bounds.Width; x += 90)
+            {
+                double ox = Math.Sin(now * 0.8 + y * 0.05 + x * 0.01) * 8;
+                var geo = new StreamGeometry();
+                using (var g = geo.Open())
+                {
+                    g.BeginFigure(new Point(x + ox, y), false);
+                    g.QuadraticBezierTo(new Point(x + ox + 8, y - 6), new Point(x + ox + 16, y));
+                    g.QuadraticBezierTo(new Point(x + ox + 24, y + 6), new Point(x + ox + 32, y));
+                    g.EndFigure(false);
+                }
+                ctx.DrawGeometry(null, pen, geo);
+            }
     }
 
     /// <summary>Which neighbors a wall or tower at <paramref name="hex"/> joins up with.</summary>

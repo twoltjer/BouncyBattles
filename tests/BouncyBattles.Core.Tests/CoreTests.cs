@@ -130,6 +130,22 @@ public class MatchTests
     }
 
     [Fact]
+    public void EachGoldMine_CostsMoreThanTheLast()
+    {
+        var match = new Match(new MatchSettings { Seed = 3 });
+        match.Human.Gold = 1000;
+        var paid = new List<double>();
+        foreach (var hex in Hex.Ring(1).Take(3))
+        {
+            double before = match.Human.Gold;
+            match.Enqueue(new PlaceBuildingCommand(0, BuildingType.GoldMine, hex));
+            match.Step();
+            paid.Add(before + match.Human.Income * Catalog.Dt - match.Human.Gold);
+        }
+        Assert.Equal([75, 100, 125], paid.Select(p => Math.Round(p)).ToList());
+    }
+
+    [Fact]
     public void ArmyArrives_AndFightsAtTheTargetBase()
     {
         var match = new Match(new MatchSettings { Seed = 5, AiOpponents = 1 });

@@ -176,7 +176,7 @@ public sealed class Match
                     return $"Max {def.MaxCount} {def.Name}s";
                 if (def.IsDefense && player.TowerCount >= Catalog.MaxTowers)
                     return $"Tower limit reached ({Catalog.MaxTowers})";
-                if (player.Gold < def.Cost)
+                if (player.Gold < player.CostOf(place.Type))
                     return "Not enough gold";
                 return null;
             }
@@ -230,7 +230,7 @@ public sealed class Match
         switch (command)
         {
             case PlaceBuildingCommand place:
-                player.Gold -= Catalog.Buildings[place.Type].Cost;
+                player.Gold -= player.CostOf(place.Type);
                 var b = AddBuilding(player, place.Type, place.Hex);
                 Emit(new BuildingPlacedEvent(Tick, player.Id, b.Id, b.Type, b.Hex));
                 break;

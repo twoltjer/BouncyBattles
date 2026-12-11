@@ -32,6 +32,9 @@ public sealed class Player
 
     public int CountOf(BuildingType type) => Base.Buildings.Values.Count(b => b.Type == type);
 
+    /// <summary>What this player pays for one more <paramref name="type"/>.</summary>
+    public int CostOf(BuildingType type) => Catalog.BuildCost(type, CountOf(type));
+
     public int TowerCount => Base.Buildings.Values.Count(b => b.Def.IsDefense);
 
     public double DefenseValue => Base.Buildings.Values.Where(b => b.Def.IsDefense).Sum(b => b.Def.Cost * b.Hp / b.Def.MaxHp);

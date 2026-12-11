@@ -234,7 +234,7 @@ public partial class GameView : UserControl
             var reason = _session.Issue(new PlaceBuildingCommand(_session.LocalPlayerId, type, hex));
             if (reason != null)
                 Toast(reason, Danger);
-            else if (_session.Me.Gold - Catalog.Buildings[type].Cost < Catalog.Buildings[type].Cost)
+            else if (_session.Me.Gold - _session.Me.CostOf(type) < Catalog.BuildCost(type, _session.Me.CountOf(type) + 1))
                 _placement = null; // Can't afford another; drop out of build mode.
             return;
         }
@@ -535,9 +535,10 @@ public partial class GameView : UserControl
 
         foreach (var (type, card) in _buildCards)
         {
-            var def = Catalog.Buildings[type];
+            int cost = me.CostOf(type);
             card.Classes.Set("selected", _placement == type);
-            _buildCosts[type].Foreground = new SolidColorBrush(me.Gold >= def.Cost ? GoldColor : Danger);
+            _buildCosts[type].Text = $"${cost}";
+            _buildCosts[type].Foreground = new SolidColorBrush(me.Gold >= cost ? GoldColor : Danger);
         }
 
         BaseMap.PlacementType = _placement;
@@ -637,7 +638,7 @@ public partial class GameView : UserControl
     {
         string hint;
         if (!_showWorld && _placement is BuildingType p && _viewedId == _session.LocalPlayerId)
-            hint = $"Click a hex to place a {Catalog.Buildings[p].Name} (${Catalog.Buildings[p].Cost}). Right-click or Esc to cancel.";
+            hint = $"Click a hex to place a {Catalog.Buildings[p].Name} (${_session.Me.CostOf(p)}). Right-click or Esc to cancel.";
         else if (_showWorld)
             hint = "Click an island to target it. Double-click to peek at their base.";
         else if (_viewedId == _session.LocalPlayerId)

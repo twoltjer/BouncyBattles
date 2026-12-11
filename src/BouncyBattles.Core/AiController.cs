@@ -108,7 +108,7 @@ public sealed class AiController : IPlayerController
             return;
         }
 
-        int cost = Catalog.Buildings[choice].Cost;
+        int cost = me.CostOf(choice);
         if (budget < cost || !TryPlace(match, me, choice))
             return;
 

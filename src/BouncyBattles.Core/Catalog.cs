@@ -107,6 +107,13 @@ public static class Catalog
     /// <summary>Income multiplier at a given match time.</summary>
     public static double IncomeMultiplier(double seconds) =>
         seconds < GoldRushStart ? 1 : 1 + GoldRushBonus * (1 + Math.Floor((seconds - GoldRushStart) / GoldRushStep));
+    /// <summary>Each gold mine costs this much more than the one before.</summary>
+    public const int MineCostStep = 25;
+
+    /// <summary>Price of one more <paramref name="type"/> for a player who already owns <paramref name="owned"/>.</summary>
+    public static int BuildCost(BuildingType type, int owned) =>
+        Buildings[type].Cost + (type == BuildingType.GoldMine ? MineCostStep * owned : 0);
+
     /// <summary>World-map distance an army of speed 1 covers per second.</summary>
     public const double WorldTravelScale = 1.6;
 
@@ -116,7 +123,7 @@ public static class Catalog
             Cost: 0, MaxHp: 1600, Range: 3.0, MinRange: 0, Damage: 14, Cooldown: 1.0, SplashRadius: 0,
             HitsGround: true, HitsAir: true, PiercesArmor: false, Income: 3.0, SlowFactor: 0, SlowDuration: 0,
             MaxCount: 1, Color: 0xFFFFB347),
-        [BuildingType.GoldMine] = new(BuildingType.GoldMine, "Gold Mine", "+1.5 gold/s. Zoomers love to raid these.",
+        [BuildingType.GoldMine] = new(BuildingType.GoldMine, "Gold Mine", "+1.5 gold/s. Each one costs 25 more than the last. Zoomers love to raid these.",
             Cost: 75, MaxHp: 260, Range: 0, MinRange: 0, Damage: 0, Cooldown: 0, SplashRadius: 0,
             HitsGround: false, HitsAir: false, PiercesArmor: false, Income: 1.5, SlowFactor: 0, SlowDuration: 0,
             MaxCount: 6, Color: 0xFFFFD93D),
