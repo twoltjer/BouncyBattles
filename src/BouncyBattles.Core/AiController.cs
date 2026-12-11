@@ -50,7 +50,7 @@ public sealed class AiController : IPlayerController
 
         var me = match.GetPlayer(PlayerId);
         if (_nextAttackTick == 0)
-            _nextAttackTick = match.PeaceTicks + (long)(_rng.Range(5, 25) * Catalog.TickRate);
+            _nextAttackTick = match.PeaceTicks + (long)(_rng.Range(0, 15) * Catalog.TickRate);
 
         FillWallets(match, me);
         ManageBase(match, me);
@@ -61,8 +61,8 @@ public sealed class AiController : IPlayerController
     {
         double earned = me.GoldEarned - _lastEarned;
         _lastEarned = me.GoldEarned;
-        // During peace there's nothing to attack, so everything goes to the base.
-        double share = match.InPeace ? 1 : _baseShare;
+        // During peace most income goes to the base; the rest saves up for the first wave.
+        double share = match.InPeace ? (1 + _baseShare) / 2 : _baseShare;
         _baseWallet += earned * share;
         _armyWallet += earned * (1 - share);
 
@@ -246,11 +246,14 @@ public sealed class AiController : IPlayerController
                 continue;
             double travel = Catalog.TravelSeconds(match.WorldDistance(PlayerId, p.Id), 1.2);
             double hqHealth = p.Hq is { } hq ? hq.Hp / hq.Def.MaxHp : 1;
-            double score = -travel * 0.6 - p.DefenseValue * 0.02 * _smartness - hqHealth * 15 * _smartness;
+            // Rich, lightly defended bases are the juiciest targets.
+            double score = -travel * 0.6 + p.Income * 0.6 * _smartness - p.DefenseValue * 0.02 * _smartness - hqHealth * 15 * _smartness;
             // Pay back whoever has been hitting us.
             if (match.Armies.Any(a => a.OwnerId == p.Id && a.TargetId == PlayerId))
                 score += 8;
-            score += _rng.Range(0, 20);
+            // Leave a base that others are already marching on, so rivals don't all pile on one player.
+            score -= 5 * match.Armies.Count(a => a.OwnerId != PlayerId && a.TargetId == p.Id);
+            score += _rng.Range(0, 8);
             if (score > bestScore)
             {
                 bestScore = score;
