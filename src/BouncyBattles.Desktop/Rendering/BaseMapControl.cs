@@ -10,7 +10,9 @@ namespace BouncyBattles.Desktop.Rendering;
 /// <summary>Draws one player's hex base and the fight inside it, and reports clicks on hexes.</summary>
 public sealed class BaseMapControl : Control
 {
-    private const double ViewRadius = 7.8;
+    // World units that must fit on each side of the center: the whole island, docks included.
+    private const double ViewHalfWidth = 9.8;
+    private const double ViewHalfHeight = 8.7;
     private static readonly double HexCorner = 1 / Math.Sqrt(3);
 
     private static readonly Color TileColor = Color.Parse("#C2EBB2");
@@ -24,7 +26,7 @@ public sealed class BaseMapControl : Control
     private static readonly Color DeadTint = Color.Parse("#C8C2CC");
 
     // Island outline radii (world units, measured to the middle of each flat side) for each layer.
-    private const double GrassApothem = 6.05;
+    private const double GrassApothem = 6.25;
     private const double BeachApothem = 7.75;
     private const double WetApothem = 7.95;
     private const double ShallowsApothem = 8.7;
@@ -52,7 +54,7 @@ public sealed class BaseMapControl : Control
         Focusable = true;
     }
 
-    private double Scale => Math.Max(4, Math.Min(Bounds.Width, Bounds.Height) / (2 * ViewRadius));
+    private double Scale => Math.Max(4, Math.Min(Bounds.Width / (2 * ViewHalfWidth), Bounds.Height / (2 * ViewHalfHeight)));
 
     private Point Center
     {
@@ -346,7 +348,9 @@ public sealed class BaseMapControl : Control
                 // Angle from the middle of the nearest flat side (flats sit between the corners at 0, 60, ... degrees).
                 double fromFlat = (ang % (Math.PI / 3)) - Math.PI / 6;
                 double r = apothem / Math.Pow(Math.Cos(fromFlat), 0.6);
-                r *= 1 + 0.018 * Math.Sin(3 * ang + owner * 1.7) + 0.012 * Math.Sin(7 * ang + owner * 2.9);
+                // The grass hugs the buildable hexes; the coast further out can wander more.
+                double wander = apothem > GrassApothem ? 1 : 0.4;
+                r *= 1 + wander * (0.03 * Math.Sin(3 * ang + owner * 1.7) + 0.02 * Math.Sin(5 * ang + owner * 2.9) + 0.012 * Math.Sin(11 * ang + owner));
                 var p = new Point(Math.Cos(ang) * r * s, Math.Sin(ang) * r * s);
                 if (i == 0)
                     g.BeginFigure(p, true);
@@ -393,25 +397,24 @@ public sealed class BaseMapControl : Control
             ctx.DrawLine(seam, At(d, half), At(d, -half));
     }
 
-    /// <summary>The same drifting wave marks as the world map.</summary>
+    /// <summary>The same drifting wave marks as the world map, drawn as one geometry.</summary>
     private void DrawWaves(DrawingContext ctx, double now)
     {
-        var pen = Pen(WithAlpha(Colors.White, 0.25), 2);
-        double step = 46;
-        for (double y = 20; y < Bounds.Height; y += step)
-            for (double x = ((y / step) % 2) * 40; x < Bounds.Width; x += 90)
-            {
-                double ox = Math.Sin(now * 0.8 + y * 0.05 + x * 0.01) * 8;
-                var geo = new StreamGeometry();
-                using (var g = geo.Open())
+        const double step = 46;
+        var geo = new StreamGeometry();
+        using (var g = geo.Open())
+        {
+            for (double y = 20; y < Bounds.Height; y += step)
+                for (double x = ((y / step) % 2) * 40; x < Bounds.Width; x += 90)
                 {
+                    double ox = Math.Sin(now * 0.8 + y * 0.05 + x * 0.01) * 8;
                     g.BeginFigure(new Point(x + ox, y), false);
                     g.QuadraticBezierTo(new Point(x + ox + 8, y - 6), new Point(x + ox + 16, y));
                     g.QuadraticBezierTo(new Point(x + ox + 24, y + 6), new Point(x + ox + 32, y));
                     g.EndFigure(false);
                 }
-                ctx.DrawGeometry(null, pen, geo);
-            }
+        }
+        ctx.DrawGeometry(null, Pen(WithAlpha(Colors.White, 0.25), 2), geo);
     }
 
     /// <summary>Which neighbors a wall or tower at <paramref name="hex"/> joins up with.</summary>
