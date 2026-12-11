@@ -315,14 +315,14 @@ public sealed class Match
         if (dir == Vec2.Zero)
             dir = new Vec2(1, 0);
         var side = new Vec2(-dir.Y, dir.X);
-        var center = dir * (Catalog.BaseRadius + 1.2);
+        var center = dir * (Catalog.BaseRadius + 0.8);
 
         foreach (var (type, count) in army.Units)
         {
             target.ThreatsSeen[type] = target.ThreatsSeen.GetValueOrDefault(type) + count * Catalog.Units[type].Cost;
             for (int n = 0; n < count; n++)
             {
-                var pos = center + side * Rng.Range(-2.0, 2.0) + dir * Rng.Range(0, 1.0);
+                var pos = center + side * Rng.Range(-1.9, 1.9) + dir * Rng.Range(0, 0.8);
                 var def = Catalog.Units[type];
                 target.Base.Units.Add(new Unit
                 {
