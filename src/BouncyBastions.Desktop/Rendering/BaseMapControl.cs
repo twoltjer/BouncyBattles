@@ -175,6 +175,19 @@ public sealed class BaseMapControl : Control
 
         fx.DrawGround(ctx, ViewedPlayerId, ToScreen, s);
 
+        // The base's stonework goes down first as one piece, so connected walls
+        // and tower plinths merge without seams.
+        var poses = new Dictionary<int, BuildingPose>();
+        var masonry = new List<Sprites.MasonryPiece>();
+        foreach (var b in bs.Buildings.Values)
+        {
+            var pose = PoseFor(b, bs, now, fx);
+            poses[b.Id] = pose;
+            if (Sprites.MasonryFor(b.Type, ToScreen(b.Pos), pose) is { } piece)
+                masonry.Add(piece);
+        }
+        Sprites.DrawMasonry(ctx, masonry, s, C(owner.Color));
+
         // Buildings and ground units, back to front.
         var drawables = new List<(double Y, int Kind, object Item)>();
         foreach (var b in bs.Buildings.Values)
@@ -187,7 +200,7 @@ public sealed class BaseMapControl : Control
         foreach (var (_, kind, item) in drawables)
         {
             if (kind == 0)
-                DrawBuildingAt(ctx, (Building)item, s, now, ownerColor, fx);
+                DrawBuildingAt(ctx, (Building)item, s, ownerColor, poses[((Building)item).Id]);
             else
                 DrawUnitAt(ctx, (Unit)item, s, now, alpha, match, fx);
         }
@@ -197,7 +210,11 @@ public sealed class BaseMapControl : Control
         {
             using (ctx.PushOpacity(0.6))
             {
-                var pose = new BuildingPose { Time = now, ScaleX = 1 + Math.Sin(now * 6) * 0.04, ScaleY = 1 - Math.Sin(now * 6) * 0.04 };
+                var pose = new BuildingPose
+                {
+                    Time = now, ScaleX = 1 + Math.Sin(now * 6) * 0.04, ScaleY = 1 - Math.Sin(now * 6) * 0.04,
+                    Connections = ConnectionMask(bs, gh, ghost),
+                };
                 Sprites.DrawBuilding(ctx, ghost, ToScreen(gh.ToWorld()), s, ownerColor, pose);
             }
         }
@@ -237,6 +254,18 @@ public sealed class BaseMapControl : Control
         ctx.DrawEllipse(Brush(Color.Parse("#D5EDC2")), null, center, radius, radius * 0.95);
     }
 
+    /// <summary>Which neighbors a wall or tower at <paramref name="hex"/> joins up with.</summary>
+    private static int ConnectionMask(BaseState bs, Hex hex, BuildingType type)
+    {
+        if (!Sprites.Connects(type))
+            return 0;
+        int mask = 0;
+        for (int i = 0; i < 6; i++)
+            if (bs.Buildings.TryGetValue(hex.Neighbor(i), out var n) && Sprites.Connects(n.Type))
+                mask |= 1 << i;
+        return mask;
+    }
+
     private void DrawRange(DrawingContext ctx, Vec2 pos, BuildingDef def, double s, Color color)
     {
         if (def.Range <= 0)
@@ -248,10 +277,14 @@ public sealed class BaseMapControl : Control
                 c, def.MinRange * s, def.MinRange * s);
     }
 
-    private void DrawBuildingAt(DrawingContext ctx, Building b, double s, double now, Color ownerColor, FxSystem fx)
+    private static BuildingPose PoseFor(Building b, BaseState bs, double now, FxSystem fx)
     {
         var anim = fx.Anim(b.Id);
-        var pose = new BuildingPose { Time = now + b.Id * 0.37, Facing = b.Facing, HpFraction = b.Hp / b.Def.MaxHp };
+        var pose = new BuildingPose
+        {
+            Time = now + b.Id * 0.37, Facing = b.Facing, HpFraction = b.Hp / b.Def.MaxHp,
+            Connections = ConnectionMask(bs, b.Hex, b.Type),
+        };
 
         double pop = now - anim.PopStart;
         double popScale = pop < 0.7 ? EaseOutElastic(pop / 0.7) : 1;
@@ -264,12 +297,16 @@ public sealed class BaseMapControl : Control
         pose.Flash = Math.Max(0, 1 - hit / 0.12);
         pose.Rotation = Wobble(hit, 28, 10) * 0.07;
         pose.Charge = b.Def.Cooldown > 0 ? Math.Clamp(1 - b.CooldownLeft / b.Def.Cooldown, 0, 1) : 1;
+        return pose;
+    }
 
+    private void DrawBuildingAt(DrawingContext ctx, Building b, double s, Color ownerColor, in BuildingPose pose)
+    {
         var c = ToScreen(b.Pos);
-        Sprites.DrawBuilding(ctx, b.Type, c, s, ownerColor, pose);
+        Sprites.DrawBuilding(ctx, b.Type, c, s, ownerColor, pose, withMasonry: false);
 
         if (b.Hp < b.Def.MaxHp)
-            DrawHpBar(ctx, new Point(c.X, c.Y - s * (b.Type == BuildingType.Hq ? 0.85 : 0.55)), s * 0.6, b.Hp / b.Def.MaxHp, s);
+            DrawHpBar(ctx, new Point(c.X, c.Y - Sprites.TopHeight(b.Type, s)), s * 0.6, b.Hp / b.Def.MaxHp, s);
     }
 
     private void DrawUnitAt(DrawingContext ctx, Unit u, double s, double now, double alpha, Match match, FxSystem fx)
@@ -339,10 +376,10 @@ public sealed class BaseMapControl : Control
                     break;
                 }
                 case ProjectileKind.CastleBolt:
-                    ctx.DrawEllipse(Brush(Color.Parse("#FFB347")), Pen(Colors.White, s * 0.02), new Point(c.X, c.Y - s * 0.25), s * 0.08, s * 0.08);
+                    ctx.DrawEllipse(Brush(Color.Parse("#FFB347")), Pen(Colors.White, s * 0.02), new Point(c.X, c.Y - s * 0.55), s * 0.08, s * 0.08);
                     break;
                 default:
-                    ctx.DrawEllipse(Brush(Color.Parse("#7BE36F")), Pen(Color.Parse("#2E8B3A"), s * 0.02), new Point(c.X, c.Y - s * 0.2), s * 0.065, s * 0.065);
+                    ctx.DrawEllipse(Brush(Color.Parse("#7BE36F")), Pen(Color.Parse("#2E8B3A"), s * 0.02), new Point(c.X, c.Y - s * 0.4), s * 0.065, s * 0.065);
                     break;
             }
         }

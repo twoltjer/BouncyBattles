@@ -107,7 +107,7 @@ public sealed class MenuBackdrop : Control
                 Time = _time + i, Facing = Math.Sin(_time + i) * 0.8 + Math.PI / 2,
                 ScaleY = 1 + 0.04 * Math.Sin(_time * 3 + i), ScaleX = 1 - 0.04 * Math.Sin(_time * 3 + i),
             };
-            Sprites.DrawBuilding(ctx, towers[i], new Point(x, h - s * 1.35), s * 1.3, Color.Parse(owners[i]), pose);
+            Sprites.DrawBuilding(ctx, towers[i], new Point(x, h - s * 0.75), s * 1.2, Color.Parse(owners[i]), pose);
         }
     }
 }

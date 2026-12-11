@@ -143,7 +143,7 @@ public sealed class FxSystem
                     for (int i = 0; i < pts.Length; i++)
                     {
                         double t = i / (double)(pts.Length - 1);
-                        var p = Vec2.Lerp(f.From + new Vec2(0, -0.42), f.To, t);
+                        var p = Vec2.Lerp(f.From + new Vec2(0, -0.76), f.To, t);
                         if (i > 0 && i < pts.Length - 1)
                             p += new Vec2(R(-0.15, 0.15), R(-0.15, 0.15));
                         pts[i] = p;

@@ -195,7 +195,7 @@ public sealed class WorldMapControl : Control
         if (p.Alive)
         {
             var pose = new BuildingPose { Time = now + p.Id, Facing = Math.PI / 2, ScaleY = 1 + 0.03 * Math.Sin(now * 3 + p.Id) };
-            Sprites.DrawBuilding(ctx, BuildingType.Hq, new Point(c.X, c.Y - r * 0.12), r * 0.95, C(p.Color), pose);
+            Sprites.DrawBuilding(ctx, BuildingType.Hq, new Point(c.X, c.Y + r * 0.22), r * 0.9, C(p.Color), pose);
         }
         else
         {
@@ -236,17 +236,13 @@ public sealed class WorldMapControl : Control
 
         // A little marching crowd: one blob per few units.
         int blobs = Math.Clamp((int)Math.Ceiling(army.Count / 4.0), 1, 7);
-        double dirAngle = Math.Atan2(b.Y - a.Y, b.X - a.X);
         for (int i = 0; i < blobs; i++)
         {
             double ang = i * 2.4;
             double rr = i == 0 ? 0 : s * (0.9 + 0.3 * (i % 3));
             var bp = new Point(pos.X + Math.Cos(ang) * rr, pos.Y + Math.Sin(ang) * rr * 0.6);
-            double hop = Math.Abs(Math.Sin(now * 8 + i * 1.3 + army.Id)) * s * 0.9;
-            double r = s * 0.9;
-            ctx.DrawEllipse(Brush(Color.FromArgb(50, 40, 20, 60)), null, bp, r, r * 0.35);
-            ctx.DrawEllipse(Brush(color), Pen(Darken(color, 0.4), 1.5), new Point(bp.X, bp.Y - hop - r), r, r);
-            Sprites.Eyes(ctx, bp.X, bp.Y - hop - r * 1.1, r * 0.32, dirAngle);
+            double hop = Math.Abs(Math.Sin(now * 8 + i * 1.3 + army.Id));
+            Sprites.DrawBlob(ctx, bp, s * 0.9, color, hop);
         }
 
         double secs = Math.Max(0, (army.ArriveTick - match.Tick) * Catalog.Dt);
