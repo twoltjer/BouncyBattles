@@ -680,11 +680,14 @@ public sealed class Match
 
         if (u.Def.ExplodeRadius > 0)
         {
-            // Kaboom: everything nearby takes the blast and the bomb is spent.
-            Emit(new SplashEvent(Tick, owner.Id, u.Pos, u.Def.ExplodeRadius, true));
-            foreach (var hit in owner.Base.Buildings.Values.ToList())
-                if (Vec2.Distance(hit.Pos, u.Pos) <= u.Def.ExplodeRadius + 0.45)
-                    DamageBuilding(owner, hit, u.Def.Damage, u.OwnerId);
+            // Kaboom: the building hit takes the full blast, the six hexes around it
+            // take the splash, and the bomb is spent.
+            Emit(new SplashEvent(Tick, owner.Id, b.Pos, u.Def.ExplodeRadius, true));
+            var center = b.Hex;
+            DamageBuilding(owner, b, u.Def.Damage, u.OwnerId);
+            foreach (var n in center.Neighbors())
+                if (owner.Base.Buildings.TryGetValue(n, out var hit))
+                    DamageBuilding(owner, hit, u.Def.SplashDamage, u.OwnerId);
             u.Hp = 0;
             return;
         }

@@ -74,7 +74,9 @@ public sealed record UnitDef(
     TargetPreference Preference,
     double ExplodeRadius,
     double Radius,
-    uint Color);
+    uint Color,
+    /// <summary>For units that explode: damage to the six buildings around the one hit, which takes <see cref="Damage"/>.</summary>
+    double SplashDamage = 0);
 
 /// <summary>
 /// Static game data. Every building and unit is countered by at least two
@@ -163,9 +165,10 @@ public static class Catalog
         [UnitType.Floaty] = new(UnitType.Floaty, "Floaty", "Balloon bomber. Drifts over walls straight to the castle.",
             Cost: 40, MaxHp: 190, Armor: 1, Speed: 1.0, Damage: 42, Cooldown: 2.0, AttackRange: 0.5,
             Flying: true, Preference: TargetPreference.Hq, ExplodeRadius: 0, Radius: 0.24, Color: 0xFF5BC0EB),
-        [UnitType.Kaboomer] = new(UnitType.Kaboomer, "Kaboomer", "Waddling bomb. Blows up walls and towers in a big boom.",
+        [UnitType.Kaboomer] = new(UnitType.Kaboomer, "Kaboomer", "Waddling bomb. The boom wrecks the wall or tower it hits and dents the six around it.",
             Cost: 35, MaxHp: 110, Armor: 0, Speed: 0.9, Damage: 190, Cooldown: 0, AttackRange: 0.6,
-            Flying: false, Preference: TargetPreference.WallsAndDefenses, ExplodeRadius: 1.25, Radius: 0.2, Color: 0xFF2D2D2D),
+            Flying: false, Preference: TargetPreference.WallsAndDefenses, ExplodeRadius: 1.5, Radius: 0.2, Color: 0xFF2D2D2D,
+            SplashDamage: 95),
     };
 
     /// <summary>
