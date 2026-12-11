@@ -199,7 +199,7 @@ public sealed class BaseMapControl : Control
         var masonry = new List<Sprites.MasonryPiece>();
         foreach (var b in bs.Buildings.Values)
         {
-            var pose = PoseFor(b, bs, now, fx);
+            var pose = PoseFor(b, bs, now, fx, match.Tick);
             poses[b.Id] = pose;
             if (Sprites.MasonryFor(b.Type, ToScreen(b.Pos), pose) is { } piece)
                 masonry.Add(piece);
@@ -440,13 +440,13 @@ public sealed class BaseMapControl : Control
                 c, def.MinRange * s, def.MinRange * s);
     }
 
-    private static BuildingPose PoseFor(Building b, BaseState bs, double now, FxSystem fx)
+    private static BuildingPose PoseFor(Building b, BaseState bs, double now, FxSystem fx, long tick)
     {
         var anim = fx.Anim(b.Id);
         var pose = new BuildingPose
         {
             Time = now + b.Id * 0.37, Facing = b.Facing, HpFraction = b.Hp / b.Def.MaxHp,
-            Connections = ConnectionMask(bs, b.Hex, b.Type),
+            Connections = ConnectionMask(bs, b.Hex, b.Type), Healing = b.IsHealing(tick),
         };
 
         double pop = now - anim.PopStart;
@@ -470,6 +470,25 @@ public sealed class BaseMapControl : Control
 
         if (b.Hp < b.Def.MaxHp)
             DrawHpBar(ctx, new Point(c.X, c.Y - Sprites.TopHeight(b.Type, s)), s * 0.6, b.Hp / b.Def.MaxHp, s);
+        if (pose.Healing)
+            DrawHealSparkles(ctx, c, s, pose.Time, Sprites.TopHeight(b.Type, s));
+    }
+
+    private static readonly Color HealGreen = Color.Parse("#4CD964");
+
+    /// <summary>Little green pluses drifting up while a building heals.</summary>
+    private static void DrawHealSparkles(DrawingContext ctx, Point c, double s, double time, double top)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            double phase = (time * 0.7 + i / 3.0) % 1;
+            double alpha = Math.Sin(phase * Math.PI);
+            var p = new Point(c.X + (i - 1) * s * 0.2 + Math.Sin(time * 2 + i) * s * 0.04, c.Y - top * 0.3 - phase * top * 0.8);
+            double r = s * 0.055;
+            var pen = Pen(WithAlpha(HealGreen, alpha), Math.Max(1.5, s * 0.035));
+            ctx.DrawLine(pen, new Point(p.X - r, p.Y), new Point(p.X + r, p.Y));
+            ctx.DrawLine(pen, new Point(p.X, p.Y - r), new Point(p.X, p.Y + r));
+        }
     }
 
     private void DrawUnitAt(DrawingContext ctx, Unit u, double s, double now, double alpha, Match match, FxSystem fx)

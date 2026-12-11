@@ -583,7 +583,8 @@ public partial class GameView : UserControl
 
         SelectionCard.IsVisible = true;
         SetText(SelectionTitle, b.Def.Name);
-        SetText(SelectionText, $"{b.Hp:0}/{b.Def.MaxHp:0} HP. {b.Def.Blurb}");
+        string healing = b.IsHealing(_session.Match.Tick) ? " Healing." : "";
+        SetText(SelectionText, $"{b.Hp:0}/{b.Def.MaxHp:0} HP.{healing} {b.Def.Blurb}");
         bool canSell = _viewedId == _session.LocalPlayerId && b.Type != BuildingType.Hq;
         SellButton.IsVisible = canSell;
         if (canSell)

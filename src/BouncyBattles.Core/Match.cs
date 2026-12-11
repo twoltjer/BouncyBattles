@@ -384,7 +384,12 @@ public sealed class Match
             pr.PrevPos = pr.Pos;
 
         if (owner.Alive)
+        {
+            foreach (var b in bs.Buildings.Values)
+                if (b.IsHealing(Tick))
+                    b.Hp = Math.Min(b.Def.MaxHp, b.Hp + b.Def.MaxHp * Catalog.HealPerSecond * dt);
             StepTowers(owner, dt);
+        }
         StepProjectiles(owner, dt);
         StepUnits(owner, dt);
 
@@ -700,6 +705,7 @@ public sealed class Match
         if (!b.Alive || !owner.Alive)
             return;
         b.Hp -= damage;
+        b.LastDamagedTick = Tick;
         Emit(new BuildingDamagedEvent(Tick, owner.Id, b.Id, damage));
         if (b.Hp > 0)
             return;

@@ -130,6 +130,28 @@ public class MatchTests
     }
 
     [Fact]
+    public void DamagedBuildings_HealAfterAQuietSpell_ButTheCastleDoesNot()
+    {
+        var match = new Match(new MatchSettings { Seed = 3, AiOpponents = 1 });
+        match.Enqueue(new PlaceBuildingCommand(0, BuildingType.PeaShooter, new Hex(2, 0)));
+        match.Step();
+        var pea = match.Human.Base.Buildings[new Hex(2, 0)];
+        var hq = match.Human.Hq!;
+        pea.Hp = 100;
+        hq.Hp = 1000;
+        pea.LastDamagedTick = hq.LastDamagedTick = match.Tick;
+
+        for (int i = 0; i < (int)((Catalog.HealDelaySeconds - 1) * Catalog.TickRate); i++)
+            match.Step();
+        Assert.Equal(100, pea.Hp);
+
+        for (int i = 0; i < (int)(3 * Catalog.TickRate); i++)
+            match.Step();
+        Assert.True(pea.Hp > 100);
+        Assert.Equal(1000, hq.Hp);
+    }
+
+    [Fact]
     public void EachGoldMine_CostsMoreThanTheLast()
     {
         var match = new Match(new MatchSettings { Seed = 3 });

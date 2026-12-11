@@ -109,6 +109,11 @@ public static class Catalog
     /// <summary>Income multiplier at a given match time.</summary>
     public static double IncomeMultiplier(double seconds) =>
         seconds < GoldRushStart ? 1 : 1 + GoldRushBonus * (1 + Math.Floor((seconds - GoldRushStart) / GoldRushStep));
+    /// <summary>Buildings other than the castle start healing this long after their last hit.</summary>
+    public const double HealDelaySeconds = 8;
+    /// <summary>Share of max HP a healing building gets back per second.</summary>
+    public const double HealPerSecond = 0.03;
+
     /// <summary>Each gold mine costs this much more than the one before.</summary>
     public const int MineCostStep = 25;
 

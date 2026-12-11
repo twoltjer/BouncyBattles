@@ -10,10 +10,15 @@ public sealed class Building
     public long BuiltTick { get; init; }
     /// <summary>Angle (radians) the tower last aimed at, for drawing.</summary>
     public double Facing { get; set; } = -Math.PI / 2;
+    public long LastDamagedTick { get; set; }
 
     public BuildingDef Def => Catalog.Buildings[Type];
     public Vec2 Pos => Hex.ToWorld();
     public bool Alive => Hp > 0;
+
+    /// <summary>Damaged, but left alone long enough to patch itself up. The castle never heals.</summary>
+    public bool IsHealing(long tick) =>
+        Type != BuildingType.Hq && Alive && Hp < Def.MaxHp && (tick - LastDamagedTick) * Catalog.Dt >= Catalog.HealDelaySeconds;
 }
 
 public sealed class Unit

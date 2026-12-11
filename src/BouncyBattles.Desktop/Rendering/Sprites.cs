@@ -23,6 +23,8 @@ public struct BuildingPose
     /// masonry draws a rampart toward each one.
     /// </summary>
     public int Connections;
+    /// <summary>Patching itself up after a quiet spell; draws rising sparkles.</summary>
+    public bool Healing;
 
     public BuildingPose() { }
 }
