@@ -1,0 +1,173 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="BouncyBattles.Desktop.App"
+             RequestedThemeVariant="Light">
+
+  <Application.Resources>
+    <FontFamily x:Key="FunFont">avares://BouncyBattles/Assets/Fonts#Fredoka</FontFamily>
+    <SolidColorBrush x:Key="InkBrush" Color="#3D2C4E" />
+    <SolidColorBrush x:Key="InkSoftBrush" Color="#7A6A8A" />
+    <SolidColorBrush x:Key="CreamBrush" Color="#FFF6E5" />
+    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="GoldBrush" Color="#FFB703" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF5D8F" />
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="#D43D6F" />
+    <SolidColorBrush x:Key="BlueBrush" Color="#4D96FF" />
+    <SolidColorBrush x:Key="BlueDarkBrush" Color="#2F6FD0" />
+    <SolidColorBrush x:Key="GreenBrush" Color="#3DBE6C" />
+    <SolidColorBrush x:Key="GreenDarkBrush" Color="#2A9653" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector=":is(TemplatedControl)">
+      <Setter Property="FontFamily" Value="{StaticResource FunFont}" />
+    </Style>
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource FunFont}" />
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="64" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.small">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource InkSoftBrush}" />
+    </Style>
+
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource CardBrush}" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="BoxShadow" Value="0 4 0 0 #22000000" />
+    </Style>
+
+    <!-- Chunky, springy buttons. -->
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="RenderTransform" Value="scale(1)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.35" Easing="ElasticEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="RenderTransform" Value="scale(1.06)" />
+    </Style>
+    <Style Selector="Button:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.9)" />
+    </Style>
+
+    <Style Selector="Button.chunky">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentDarkBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,5" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="Padding" Value="22,10" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.chunky:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FF7AA5" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentDarkBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.chunky:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentDarkBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentDarkBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.chunky:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#D8D0DE" />
+      <Setter Property="BorderBrush" Value="#B9AEC2" />
+      <Setter Property="Foreground" Value="#8C7F99" />
+    </Style>
+
+    <Style Selector="Button.chunky.blue">
+      <Setter Property="Background" Value="{StaticResource BlueBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BlueDarkBrush}" />
+    </Style>
+    <Style Selector="Button.chunky.blue:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#6FABFF" />
+      <Setter Property="BorderBrush" Value="{StaticResource BlueDarkBrush}" />
+    </Style>
+    <Style Selector="Button.chunky.green">
+      <Setter Property="Background" Value="{StaticResource GreenBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource GreenDarkBrush}" />
+    </Style>
+    <Style Selector="Button.chunky.green:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#5AD385" />
+      <Setter Property="BorderBrush" Value="{StaticResource GreenDarkBrush}" />
+    </Style>
+
+    <!-- Small round +/- and toggle buttons. -->
+    <Style Selector="Button.pill">
+      <Setter Property="Background" Value="#F1E9F7" />
+      <Setter Property="BorderBrush" Value="#D9CBE6" />
+      <Setter Property="BorderThickness" Value="0,0,0,3" />
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="MinWidth" Value="30" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E6DAF0" />
+      <Setter Property="BorderBrush" Value="#D9CBE6" />
+    </Style>
+    <Style Selector="Button.pill.on">
+      <Setter Property="Background" Value="{StaticResource BlueBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource BlueDarkBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.pill.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#6FABFF" />
+      <Setter Property="BorderBrush" Value="{StaticResource BlueDarkBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Build/unit cards in the side panel. -->
+    <Style Selector="Button.card">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="BorderBrush" Value="#E4D9EE" />
+      <Setter Property="BorderThickness" Value="2,2,2,5" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFF8EC" />
+      <Setter Property="BorderBrush" Value="#FFC75F" />
+    </Style>
+    <Style Selector="Button.card.selected">
+      <Setter Property="Background" Value="#FFF1C9" />
+      <Setter Property="BorderBrush" Value="#FFB703" />
+    </Style>
+    <Style Selector="Button.card:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F4F0F7" />
+      <Setter Property="BorderBrush" Value="#E4D9EE" />
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#3D2C4E" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="MaxWidth" Value="320" />
+    </Style>
+    <Style Selector="ToolTip TextBlock">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+  </Application.Styles>
+</Application>

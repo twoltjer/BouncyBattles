@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BouncyBattles.Core/BouncyBattles.Core.csproj" />
+    <Project Path="src/BouncyBattles.Desktop/BouncyBattles.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BouncyBattles.Core.Tests/BouncyBattles.Core.Tests.csproj" />
+    <Project Path="tests/BouncyBattles.Desktop.Tests/BouncyBattles.Desktop.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BouncyBattles.SimRunner/BouncyBattles.SimRunner.csproj" />
+  </Folder>
+</Solution>

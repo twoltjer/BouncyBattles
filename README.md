@@ -1,14 +1,14 @@
-# Bouncy Bastions
+# Bouncy Battles
 
 A tower defense game where you also attack. Every player builds a base on a hex grid, and armies march between bases across a world map. The last castle standing wins. Built with .NET 10 and Avalonia 11 for Windows, macOS and Linux.
 
 ## Running
 
 ```sh
-dotnet run --project src/BouncyBastions.Desktop
+dotnet run --project src/BouncyBattles.Desktop
 ```
 
-Publish a self-contained build with `dotnet publish src/BouncyBastions.Desktop -c Release -r <rid> --self-contained`, using `win-x64`, `osx-arm64`, `osx-x64` or `linux-x64` as the RID.
+Publish a self-contained build with `dotnet publish src/BouncyBattles.Desktop -c Release -r <rid> --self-contained`, using `win-x64`, `osx-arm64`, `osx-x64` or `linux-x64` as the RID.
 
 Command-line options for development:
 
@@ -47,11 +47,11 @@ Every unit and every building has at least two counters. The table lives in `Cat
 
 | Project | Contents |
 | --- | --- |
-| `src/BouncyBastions.Core` | The simulation, with no UI dependencies: hex math, catalog, match, AI. |
-| `src/BouncyBastions.Desktop` | The Avalonia app. All art is vector shapes drawn in code. |
-| `tests/BouncyBastions.Core.Tests` | Hex math, pathfinding and rule tests, plus full AI-only matches that must end with a winner. |
-| `tests/BouncyBastions.Desktop.Tests` | Headless UI tests: build, select, send an army, and render a whole match. |
-| `tools/BouncyBastions.SimRunner` | Runs AI-only matches in the console for balance tuning, for example `dotnet run --project tools/BouncyBastions.SimRunner -- 1-20 hard 4`. |
+| `src/BouncyBattles.Core` | The simulation, with no UI dependencies: hex math, catalog, match, AI. |
+| `src/BouncyBattles.Desktop` | The Avalonia app. All art is vector shapes drawn in code. |
+| `tests/BouncyBattles.Core.Tests` | Hex math, pathfinding and rule tests, plus full AI-only matches that must end with a winner. |
+| `tests/BouncyBattles.Desktop.Tests` | Headless UI tests: build, select, send an army, and render a whole match. |
+| `tools/BouncyBattles.SimRunner` | Runs AI-only matches in the console for balance tuning, for example `dotnet run --project tools/BouncyBattles.SimRunner -- 1-20 hard 4`. |
 
 ## Toward PvP
 
@@ -66,4 +66,4 @@ Floating-point math can differ across CPUs and runtimes, so cross-platform locks
 
 ## Font
 
-Fredoka is from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka) under the SIL Open Font License. See `src/BouncyBastions.Desktop/Assets/Fonts/OFL.txt`.
+Fredoka is from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka) under the SIL Open Font License. See `src/BouncyBattles.Desktop/Assets/Fonts/OFL.txt`.

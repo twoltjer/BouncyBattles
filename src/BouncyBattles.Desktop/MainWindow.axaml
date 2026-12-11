@@ -1,0 +1,9 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BouncyBattles.Desktop.MainWindow"
+        Title="Bouncy Battles"
+        Width="1440" Height="880" MinWidth="1060" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource CreamBrush}">
+  <ContentControl x:Name="Host" />
+</Window>
