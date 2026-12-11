@@ -129,7 +129,7 @@ public static class Catalog
             HitsGround: true, HitsAir: false, PiercesArmor: false, Income: 0, SlowFactor: 0, SlowDuration: 0,
             MaxCount: 99, Color: 0xFFFF6B6B),
         [BuildingType.Zapper] = new(BuildingType.Zapper, "Zapper", "Big armor-piercing zap. Hits air and ground. Slow to recharge.",
-            Cost: 120, MaxHp: 360, Range: 3.5, MinRange: 0, Damage: 80, Cooldown: 1.9, SplashRadius: 0,
+            Cost: 130, MaxHp: 360, Range: 3.5, MinRange: 0, Damage: 120, Cooldown: 2.8, SplashRadius: 0,
             HitsGround: true, HitsAir: true, PiercesArmor: true, Income: 0, SlowFactor: 0, SlowDuration: 0,
             MaxCount: 99, Color: 0xFF4D96FF),
         [BuildingType.GooTower] = new(BuildingType.GooTower, "Goo Tower", "Pulses sticky goo that slows ground units. Does no damage.",
