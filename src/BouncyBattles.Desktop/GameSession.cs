@@ -19,8 +19,8 @@ public sealed class GameSession
 
     public Match Match { get; }
     public FxSystem Fx { get; } = new();
+    /// <summary>Simulation speed. Players can't change it; only the screenshot director fast-forwards.</summary>
     public double Speed { get; set; } = 1;
-    public bool Paused { get; set; }
 
     /// <summary>The seat this client plays. Fixed at 0 for now; a networked game would assign it.</summary>
     public int LocalPlayerId => 0;
@@ -29,30 +29,26 @@ public sealed class GameSession
     /// <summary>Fraction of a tick elapsed since the last step, for smooth drawing.</summary>
     public double Alpha => Math.Clamp(_accumulator / Catalog.Dt, 0, 1);
 
-    /// <summary>Animation clock in seconds: follows game speed and stops when paused.</summary>
+    /// <summary>Animation clock in seconds: follows game speed.</summary>
     public double VisualTime { get; private set; }
 
     /// <summary>Advances by a frame's worth of real time and returns the events that happened.</summary>
     public List<GameEvent> Advance(double realSeconds)
     {
         realSeconds = Math.Clamp(realSeconds, 0, 0.1);
-        var events = new List<GameEvent>();
-        if (!Paused)
+        double scaled = realSeconds * Speed;
+        VisualTime += scaled;
+        _accumulator += scaled;
+        int steps = 0;
+        while (_accumulator >= Catalog.Dt && steps < 12)
         {
-            double scaled = realSeconds * Speed;
-            VisualTime += scaled;
-            _accumulator += scaled;
-            int steps = 0;
-            while (_accumulator >= Catalog.Dt && steps < 12)
-            {
-                Match.Step();
-                _accumulator -= Catalog.Dt;
-                steps++;
-            }
-            if (steps == 12)
-                _accumulator = 0;
-            events = Match.DrainEvents();
+            Match.Step();
+            _accumulator -= Catalog.Dt;
+            steps++;
         }
+        if (steps == 12)
+            _accumulator = 0;
+        var events = Match.DrainEvents();
 
         Fx.Update(VisualTime);
         foreach (var e in events)

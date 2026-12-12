@@ -203,10 +203,6 @@ public partial class GameView : UserControl
                     ShowWorld();
                 e.Handled = true;
                 break;
-            case Key.Space:
-                _session.Paused = !_session.Paused;
-                e.Handled = true;
-                break;
             case Key.F3:
                 _showFps = !_showFps;
                 e.Handled = true;
@@ -280,10 +276,6 @@ public partial class GameView : UserControl
     {
         WorldTab.Click += (_, _) => ShowWorld();
         BaseTab.Click += (_, _) => ShowBase(_session.LocalPlayerId);
-        PauseButton.Click += (_, _) => _session.Paused = !_session.Paused;
-        Speed1.Click += (_, _) => SetSpeed(1);
-        Speed2.Click += (_, _) => SetSpeed(2);
-        Speed3.Click += (_, _) => SetSpeed(3);
         MenuButton.Click += (_, _) => ExitRequested?.Invoke();
         BackToMenuButton.Click += (_, _) => ExitRequested?.Invoke();
         KeepWatchingButton.Click += (_, _) => GameOverOverlay.IsVisible = false;
@@ -322,12 +314,6 @@ public partial class GameView : UserControl
         var reason = _session.Issue(new UpgradeShipsCommand(_session.LocalPlayerId));
         if (reason != null)
             Toast(reason, Danger);
-    }
-
-    private void SetSpeed(double speed)
-    {
-        _session.Speed = speed;
-        _session.Paused = false;
     }
 
     internal void SendArmy()
@@ -553,10 +539,6 @@ public partial class GameView : UserControl
 
         WorldTab.Classes.Set("on", _showWorld);
         BaseTab.Classes.Set("on", !_showWorld && _viewedId == _session.LocalPlayerId);
-        PauseButton.Classes.Set("on", _session.Paused);
-        Speed1.Classes.Set("on", !_session.Paused && _session.Speed == 1);
-        Speed2.Classes.Set("on", !_session.Paused && _session.Speed == 2);
-        Speed3.Classes.Set("on", !_session.Paused && _session.Speed == 3);
 
         foreach (var (type, card) in _buildCards)
         {

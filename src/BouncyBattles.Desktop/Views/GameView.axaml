@@ -29,13 +29,7 @@
           <Button x:Name="BaseTab" Classes="pill" Content="My base" FontSize="15" />
         </StackPanel>
 
-        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button x:Name="PauseButton" Classes="pill" Content="Pause" />
-          <Button x:Name="Speed1" Classes="pill" Content="1x" />
-          <Button x:Name="Speed2" Classes="pill" Content="2x" />
-          <Button x:Name="Speed3" Classes="pill" Content="3x" />
-          <Button x:Name="MenuButton" Classes="pill" Content="Menu" Margin="10,0,0,0" />
-        </StackPanel>
+        <Button x:Name="MenuButton" Grid.Column="4" Classes="pill" Content="Menu" VerticalAlignment="Center" />
       </Grid>
     </Border>
 
