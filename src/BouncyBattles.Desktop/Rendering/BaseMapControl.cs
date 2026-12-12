@@ -257,26 +257,66 @@ public sealed class BaseMapControl : Control
         double size = Math.Max(10, s * 0.26);
         for (int side = 0; side < 6; side++)
         {
-            var labels = match.Armies
+            var armies = match.Armies
                 .Where(a => a.TargetId == owner.Id && a.Side == side)
                 .OrderBy(a => a.ArriveTick)
-                .Select(a => ($"{match.GetPlayer(a.OwnerId).Name}: {a.Count} in {Math.Max(0, (a.ArriveTick - match.Tick) * Catalog.Dt):0}s", Danger))
                 .ToList();
-            if (PlannedSide == side)
-                labels.Insert(0, ("You attack here", Planned));
-            if (labels.Count == 0)
+            bool planned = PlannedSide == side;
+            int rows = armies.Count + (planned ? 1 : 0);
+            if (rows == 0)
                 continue;
 
             var anchor = ToScreen(Match.SideDirection(side) * (Catalog.BaseRadius + 1.2));
             double margin = s * 2.4;
-            double step = size * 2.1;
-            double y = Math.Clamp(anchor.Y - step * (labels.Count - 1) / 2, 90, Bounds.Height - 70 - step * (labels.Count - 1));
+            double step = size * 2.8;
+            double y = Math.Clamp(anchor.Y - step * (rows - 1) / 2, 90, Bounds.Height - 70 - step * (rows - 1));
             double x = Math.Clamp(anchor.X, margin, Bounds.Width - margin);
-            foreach (var (text, color) in labels)
+            if (planned)
             {
-                DrawPill(ctx, text, new Point(x, y), size, WithAlpha(color, 0.92), Colors.White);
+                DrawPill(ctx, "You attack here", new Point(x, y), size, WithAlpha(Planned, 0.92), Colors.White);
                 y += step;
             }
+            foreach (var army in armies)
+            {
+                DrawIncomingPill(ctx, army, new Point(x, y), size);
+                y += step;
+            }
+        }
+    }
+
+    /// <summary>Who is coming, how soon, and an icon with a count for each unit type in the army.</summary>
+    private void DrawIncomingPill(DrawingContext ctx, Army army, Point center, double size)
+    {
+        var match = Session!.Match;
+        var attacker = match.GetPlayer(army.OwnerId);
+        double secs = Math.Max(0, (army.ArriveTick - match.Tick) * Catalog.Dt);
+        var head = Text($"{attacker.Name} · {secs:0}s", size, Colors.White);
+        var parts = Catalog.Trainable
+            .Where(t => army.Units.GetValueOrDefault(t) > 0)
+            .Select(t => (Type: t, Count: Text($"×{army.Units[t]}", size, Colors.White)))
+            .ToList();
+
+        double icon = size * 2.1, gap = size * 0.75;
+        double w = size * 1.1 + head.Width + parts.Sum(p => gap + icon + size * 0.15 + p.Count.Width);
+        double h = Math.Max(head.Height, icon) + size * 0.35;
+        // Keep the whole pill on screen; it can be wider than the label margin allows for.
+        double cx = Math.Clamp(center.X, w / 2 + 8, Math.Max(w / 2 + 8, Bounds.Width - w / 2 - 8));
+        var rect = new Rect(cx - w / 2, center.Y - h / 2, w, h);
+        ctx.DrawRectangle(Brush(WithAlpha(Danger, 0.92)), null, rect, h / 2, h / 2);
+
+        double x = rect.X + size * 0.55;
+        ctx.DrawText(head, new Point(x, center.Y - head.Height / 2));
+        x += head.Width;
+        var owner = C(attacker.Color);
+        var backdrop = Brush(WithAlpha(Colors.White, 0.9));
+        foreach (var (type, count) in parts)
+        {
+            x += gap;
+            ctx.DrawEllipse(backdrop, null, new Point(x + icon / 2, center.Y), icon * 0.5, icon * 0.46);
+            Sprites.DrawUnitIcon(ctx, type, new Rect(x + icon * 0.1, center.Y - icon * 0.42, icon * 0.8, icon * 0.8), owner);
+            x += icon + size * 0.15;
+            ctx.DrawText(count, new Point(x, center.Y - count.Height / 2));
+            x += count.Width;
         }
     }
 
