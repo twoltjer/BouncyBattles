@@ -640,7 +640,7 @@ public partial class GameView : UserControl
         bool canSell = _viewedId == _session.LocalPlayerId && b.Type != BuildingType.Hq;
         SellButton.IsVisible = canSell;
         if (canSell)
-            SellButton.Content = $"Sell +${(int)(b.Invested * Catalog.SellRefund * b.Hp / b.Def.MaxHp)}";
+            SellButton.Content = $"Sell +${b.SellValue}";
 
         bool canUpgrade = canSell && Catalog.CanUpgrade(b.Type) && b.Level < Catalog.MaxLevel;
         UpgradeButton.IsVisible = canUpgrade;

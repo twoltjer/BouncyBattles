@@ -284,7 +284,7 @@ public sealed class Match
             case SellBuildingCommand sell:
             {
                 var sold = player.Base.Buildings[sell.Hex];
-                int refund = (int)(sold.Invested * Catalog.SellRefund * sold.Hp / sold.Def.MaxHp);
+                int refund = sold.SellValue;
                 player.Gold += refund;
                 player.Base.Buildings.Remove(sell.Hex);
                 player.Base.Version++;

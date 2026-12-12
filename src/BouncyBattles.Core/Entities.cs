@@ -21,6 +21,9 @@ public sealed class Building
     public Vec2 Pos => Hex.ToWorld();
     public bool Alive => Hp > 0;
 
+    /// <summary>Gold its owner gets back for selling it: a share of what was spent, less for a damaged building.</summary>
+    public int SellValue => (int)(Invested * Catalog.SellRefund * Hp / Def.MaxHp);
+
     /// <summary>Damaged, but left alone long enough to patch itself up. The castle never heals.</summary>
     public bool IsHealing(long tick) =>
         Type != BuildingType.Hq && Alive && Hp < Def.MaxHp && (tick - LastDamagedTick) * Catalog.Dt >= Catalog.HealDelaySeconds;
