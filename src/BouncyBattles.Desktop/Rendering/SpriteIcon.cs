@@ -5,15 +5,30 @@ using BouncyBattles.Core;
 
 namespace BouncyBattles.Desktop.Rendering;
 
-/// <summary>A small picture of a building or unit, for cards and tooltips.</summary>
+/// <summary>A small picture of a building, unit or ship, for cards and tooltips.</summary>
 public sealed class SpriteIcon : Control
 {
     /// <summary>Hex directions 0 and 3: a straight wall running left to right.</summary>
     private const int StraightWall = (1 << 0) | (1 << 3);
 
+    private int? _ship;
+
     public BuildingType? Building { get; init; }
     public UnitType? Unit { get; init; }
     public Color Owner { get; init; } = Color.Parse("#3A86FF");
+
+    /// <summary>A ship level from <see cref="Catalog.Ships"/>; changes when the player upgrades.</summary>
+    public int? Ship
+    {
+        get => _ship;
+        set
+        {
+            if (_ship == value)
+                return;
+            _ship = value;
+            InvalidateVisual();
+        }
+    }
 
     public override void Render(DrawingContext ctx)
     {
@@ -28,9 +43,13 @@ public sealed class SpriteIcon : Control
         }
         else if (Unit is UnitType u)
         {
-            double radius = Catalog.Units[u].Radius;
-            double s = u == UnitType.Floaty ? h / 1.45 : h * 0.62 / (2.5 * radius);
-            Sprites.DrawUnit(ctx, u, new Point(w / 2, h * 0.92), s, Owner, new UnitPose { MoveAngle = 0.3, Phase = Math.PI / 2 });
+            Sprites.DrawUnitIcon(ctx, u, new Rect(0, 0, w, h), Owner);
+        }
+        else if (Ship is int level)
+        {
+            // Hull plus mast or funnel smoke is about 1.1 lengths tall.
+            double length = Math.Min(w * 0.8, h / 1.1);
+            Sprites.DrawShip(ctx, level, new Point(w / 2 + length * 0.05, h - length * 0.2), length, Owner, 0.3);
         }
     }
 }

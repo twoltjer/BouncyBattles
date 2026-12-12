@@ -18,6 +18,9 @@ public sealed class Player
     public bool Alive { get; set; } = true;
     public long? EliminatedTick { get; set; }
     public BaseState Base { get; } = new();
+    /// <summary>Index into <see cref="Catalog.Ships"/>: the ships this player's armies sail in.</summary>
+    public int ShipLevel { get; set; }
+    public ShipDef Ships => Catalog.Ships[ShipLevel];
 
     /// <summary>Total cost of each unit type that has arrived at this base. The AI adapts its defenses to it.</summary>
     public Dictionary<UnitType, double> ThreatsSeen { get; } = [];

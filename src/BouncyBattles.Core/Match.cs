@@ -93,11 +93,15 @@ public sealed class Match
     public static double ArmySpeed(IReadOnlyDictionary<UnitType, int> units) =>
         units.Where(kv => kv.Value > 0).Select(kv => Catalog.Units[kv.Key].Speed).DefaultIfEmpty(1.4).Min();
 
-    /// <summary>Travel time to the target, longer when the army swings around to a side other than the direct one.</summary>
+    /// <summary>
+    /// Travel time to the target: the sender's ship crossing plus part of the march, longer
+    /// when the army swings around to a side other than the direct one.
+    /// </summary>
     public double TravelSeconds(int from, int to, IReadOnlyDictionary<UnitType, int> units, int? side = null)
     {
         int steps = side is int s ? SideSteps(s, DirectSide(from, to)) : 0;
-        return Catalog.TravelSeconds(WorldDistance(from, to), ArmySpeed(units)) * (1 + Catalog.FlankDelayPerStep * steps);
+        double march = Catalog.MarchShare * Catalog.TravelSeconds(WorldDistance(from, to), ArmySpeed(units));
+        return (_players[from].Ships.CrossingSeconds + march) * (1 + Catalog.FlankDelayPerStep * steps);
     }
 
     /// <summary>Unit vector from a base's center toward one of its six sides.</summary>
@@ -192,6 +196,14 @@ public sealed class Match
                     return "Not enough gold";
                 return null;
             }
+            case UpgradeShipsCommand:
+            {
+                if (player.ShipLevel >= Catalog.Ships.Count - 1)
+                    return "You already have the fastest ships";
+                if (player.Gold < Catalog.Ships[player.ShipLevel + 1].Cost)
+                    return "Not enough gold";
+                return null;
+            }
             case SellBuildingCommand sell:
             {
                 if (!player.Base.Buildings.TryGetValue(sell.Hex, out var b))
@@ -264,6 +276,14 @@ public sealed class Match
                 break;
             }
 
+            case UpgradeShipsCommand:
+            {
+                player.ShipLevel++;
+                player.Gold -= player.Ships.Cost;
+                Emit(new ShipsUpgradedEvent(Tick, player.Id, player.ShipLevel));
+                break;
+            }
+
             case SellBuildingCommand sell:
             {
                 var sold = player.Base.Buildings[sell.Hex];
@@ -290,6 +310,7 @@ public sealed class Match
                     DepartTick = Tick,
                     ArriveTick = Tick + Math.Max(1, (long)Math.Round(seconds * Catalog.TickRate)),
                     Side = side,
+                    ShipLevel = player.ShipLevel,
                 };
                 player.UnitsSent += army.Count;
                 Armies.Add(army);

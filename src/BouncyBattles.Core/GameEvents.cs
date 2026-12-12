@@ -37,6 +37,8 @@ public sealed record ArmyArrivedEvent(long Tick, Army Army) : GameEvent(Tick);
 
 public sealed record ArmyReturnedEvent(long Tick, Army Army, int Refund) : GameEvent(Tick);
 
+public sealed record ShipsUpgradedEvent(long Tick, int PlayerId, int Level) : GameEvent(Tick);
+
 public sealed record PlayerEliminatedEvent(long Tick, int PlayerId, int ByPlayerId) : GameEvent(Tick);
 
 public sealed record GoldRushEvent(long Tick, double Multiplier) : GameEvent(Tick);

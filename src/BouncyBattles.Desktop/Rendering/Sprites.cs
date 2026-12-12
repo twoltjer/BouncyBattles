@@ -552,9 +552,132 @@ public static class Sprites
         }
     }
 
+    // ---------------------------------------------------------------- ships
+
+    private static readonly Color Wood = Color.Parse("#B98A5E");
+    private static readonly Color WoodDark = Color.Parse("#8A6243");
+    private static readonly Color Canvas = Color.Parse("#FFF6E6");
+
+    /// <summary>
+    /// A boat carrying an army, one look per <see cref="Catalog.Ships"/> level: a rowboat with
+    /// oars, a sailship, or a steamship with a puffing funnel. <paramref name="center"/> is the
+    /// middle of the waterline and <paramref name="length"/> the hull length in pixels.
+    /// </summary>
+    public static void DrawShip(DrawingContext ctx, int level, Point center, double length, Color owner, double time, bool facingLeft = false, double rock = 0)
+    {
+        double L = length;
+        var m = Matrix.CreateScale(facingLeft ? -1 : 1, 1) * Matrix.CreateRotation(rock) * Matrix.CreateTranslation(center.X, center.Y);
+        using var _ = ctx.PushTransform(m);
+        var woodPen = Pen(WoodDark, Math.Max(1, L * 0.035));
+        var ownerDark = Darken(owner, 0.35);
+
+        // Foam and a wake trailing behind the stern
+        Ell(ctx, WithAlpha(Colors.White, 0.55), 0, L * 0.12, L * 0.62, L * 0.09);
+        var wake = Pen(WithAlpha(Colors.White, 0.6), Math.Max(1, L * 0.035));
+        double ripple = (time * 1.5) % 1;
+        ctx.DrawLine(wake, new Point(-L * 0.5, L * 0.1), new Point(-L * (0.8 + 0.25 * ripple), L * (0.03 - 0.04 * ripple)));
+        ctx.DrawLine(wake, new Point(-L * 0.5, L * 0.14), new Point(-L * (0.8 + 0.25 * ripple), L * (0.22 + 0.04 * ripple)));
+
+        // Crew and rigging go behind the hull, so the hull hides their lower half.
+        switch (level)
+        {
+            case 0:
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    double hop = Math.Abs(Math.Sin(time * 5 + i * 1.7)) * 0.5;
+                    DrawBlob(ctx, new Point(L * (i == 0 ? -0.18 : 0.14), -L * 0.08), L * 0.13, owner, hop);
+                }
+                break;
+            }
+            case 1:
+            {
+                // Mast, a puffed-out sail and a flag on top
+                ctx.DrawLine(Pen(WoodDark, Math.Max(1.5, L * 0.045)), new Point(0, -L * 0.1), new Point(0, -L * 0.9));
+                double puff = Math.Sin(time * 2.2) * L * 0.03;
+                var sail = new StreamGeometry();
+                using (var g = sail.Open())
+                {
+                    g.BeginFigure(new Point(L * 0.03, -L * 0.82), true);
+                    g.QuadraticBezierTo(new Point(L * 0.42 + puff, -L * 0.55), new Point(L * 0.03, -L * 0.22));
+                    g.EndFigure(true);
+                }
+                ctx.DrawGeometry(Brush(Canvas), Pen(Darken(Canvas, 0.25), Math.Max(1, L * 0.025)), sail);
+                ctx.DrawLine(Pen(owner, Math.Max(1.5, L * 0.05)), new Point(L * 0.05, -L * 0.52), new Point(L * 0.24 + puff * 0.6, -L * 0.52));
+                double wave = Math.Sin(time * 6) * L * 0.04;
+                var flag = new StreamGeometry();
+                using (var g = flag.Open())
+                {
+                    g.BeginFigure(new Point(0, -L * 0.9), true);
+                    g.LineTo(new Point(-L * 0.22, -L * 0.86 + wave));
+                    g.LineTo(new Point(0, -L * 0.8));
+                    g.EndFigure(true);
+                }
+                ctx.DrawGeometry(Brush(owner), null, flag);
+                DrawBlob(ctx, new Point(-L * 0.3, -L * 0.08), L * 0.12, owner, Math.Abs(Math.Sin(time * 4)) * 0.4);
+                break;
+            }
+            default:
+            {
+                // Smoke puffs rise from the funnel and drift back past the stern.
+                for (int i = 0; i < 3; i++)
+                {
+                    double t = (time * 0.6 + i / 3.0) % 1;
+                    double r = L * (0.07 + 0.1 * t);
+                    Ell(ctx, WithAlpha(Color.Parse("#EDE7F2"), 0.9 * (1 - t)), -L * (0.12 + 0.35 * t), -L * (0.66 + 0.35 * t), r, r * 0.85);
+                }
+                RRect(ctx, owner, -L * 0.2, -L * 0.66, L * 0.15, L * 0.36, L * 0.03, Pen(ownerDark, Math.Max(1, L * 0.025)));
+                RRect(ctx, Ink, -L * 0.21, -L * 0.68, L * 0.17, L * 0.07, L * 0.02);
+                // Cabin with portholes
+                RRect(ctx, Canvas, -L * 0.34, -L * 0.34, L * 0.56, L * 0.26, L * 0.06, Pen(Darken(Canvas, 0.3), Math.Max(1, L * 0.025)));
+                for (int i = 0; i < 3; i++)
+                    Ell(ctx, Color.Parse("#8FD6F2"), L * (-0.2 + i * 0.15), -L * 0.21, L * 0.04, L * 0.04, Pen(Darken(Canvas, 0.4), Math.Max(1, L * 0.015)));
+                break;
+            }
+        }
+
+        // Hull with a stripe in the owner's color
+        var hull = new StreamGeometry();
+        using (var g = hull.Open())
+        {
+            g.BeginFigure(new Point(-L * 0.5, -L * 0.1), true);
+            g.LineTo(new Point(L * 0.56, -L * 0.15));
+            g.QuadraticBezierTo(new Point(L * 0.5, L * 0.12), new Point(L * 0.28, L * 0.15));
+            g.LineTo(new Point(-L * 0.36, L * 0.15));
+            g.QuadraticBezierTo(new Point(-L * 0.52, L * 0.12), new Point(-L * 0.5, -L * 0.1));
+            g.EndFigure(true);
+        }
+        ctx.DrawGeometry(Brush(Wood), woodPen, hull);
+        ctx.DrawLine(Pen(owner, Math.Max(1.5, L * 0.065)), new Point(-L * 0.44, -L * 0.02), new Point(L * 0.47, -L * 0.06));
+        ctx.DrawLine(Pen(WithAlpha(Colors.White, 0.35), Math.Max(1, L * 0.03)), new Point(-L * 0.42, -L * 0.08), new Point(L * 0.45, -L * 0.125));
+
+        if (level == 0)
+        {
+            // Oars dipping in and out of the water
+            double a = Math.Sin(time * 5) * 0.45;
+            var oarPen = Pen(WoodDark, Math.Max(1.5, L * 0.04));
+            for (int i = 0; i < 2; i++)
+            {
+                double x = L * (i == 0 ? -0.18 : 0.14);
+                var grip = new Point(x, -L * 0.06);
+                var blade = new Point(x - L * 0.34 * Math.Cos(0.9 + a), -L * 0.06 + L * 0.34 * Math.Sin(0.9 + a));
+                ctx.DrawLine(oarPen, grip, blade);
+                Ell(ctx, Wood, blade.X, blade.Y, L * 0.06, L * 0.035, woodPen);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- units
 
-    /// <summary>A plain hopping gumdrop, used for armies on the world map.</summary>
+    /// <summary>A unit standing still, fitted into <paramref name="box"/>, for cards and labels.</summary>
+    public static void DrawUnitIcon(DrawingContext ctx, UnitType type, Rect box, Color owner)
+    {
+        double h = box.Height;
+        double s = type == UnitType.Floaty ? h / 1.45 : h * 0.62 / (2.5 * Catalog.Units[type].Radius);
+        DrawUnit(ctx, type, new Point(box.Center.X, box.Y + h * 0.92), s, owner, new UnitPose { MoveAngle = 0.3, Phase = Math.PI / 2 });
+    }
+
+    /// <summary>A plain hopping gumdrop, used for the crew of ships on the world map.</summary>
     public static void DrawBlob(DrawingContext ctx, Point ground, double r, Color color, double hop)
     {
         Ell(ctx, Shadow, ground.X, ground.Y, r * (1 - hop * 0.3), r * 0.35);

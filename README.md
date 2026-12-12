@@ -1,6 +1,6 @@
 # Bouncy Battles
 
-A tower defense game where you also attack. Every player builds a base on a hex grid, and armies march between bases across a world map. The last castle standing wins. Built with .NET 10 and Avalonia 11 for Windows, macOS and Linux.
+A tower defense game where you also attack. Every player builds a base on a hex grid, and armies sail between bases across a world map. The last castle standing wins. Built with .NET 10 and Avalonia 11 for Windows, macOS and Linux.
 
 ## Running
 
@@ -22,7 +22,8 @@ On Windows the app renders with OpenGL (WGL) first. Set `BB_RENDER` to `software
 
 ## How to play
 
-- The world map shows each rival's island. The label on each route is the travel time for the army you are drafting, and the slowest unit sets the pace.
+- The world map shows each rival's island. The label on each route is the travel time for the army you are drafting.
+- Armies cross the sea by ship. Travel time is the crossing time of the sender's ships plus half the march time, which depends on distance and the slowest unit. Everyone starts with rowboats (45s crossing). In the Ships panel you can buy sailships (35s) for 200 gold, then steamships (25s) for 400. Faster ships give your targets less time to react, and everyone gets a toast when a rival upgrades.
 - Pick which of the target's six sides your army enters from in the Army panel. The side facing you is fastest; each side further around adds a sixth to the travel time, so the far side takes 50% longer. Defenders see a warning at the side each incoming army will enter.
 - Your base is a radius-6 hex grid with your castle in the middle. Gold mines add income, and each one costs 25 more than the last. Towers defend, up to 14 of them. Walls are cheap and make ground units chew through or walk around.
 - Select a tower and press Upgrade (or `U`) to raise it to level 2 for its price again, then to level 3 for 1.5 times its price. Upgrades don't use a tower slot, and each level makes the tower better at what it already does.

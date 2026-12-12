@@ -120,6 +120,20 @@
             </StackPanel>
           </Border>
 
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Ships" />
+              <Grid ColumnDefinitions="Auto,*">
+                <Border x:Name="ShipIconHost" Width="64" Height="48" />
+                <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock x:Name="ShipText" FontSize="14" FontWeight="SemiBold" />
+                  <TextBlock x:Name="ShipSubText" Classes="small" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+              <Button x:Name="ShipUpgradeButton" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="13" />
+            </StackPanel>
+          </Border>
+
         </StackPanel>
       </ScrollViewer>
     </Border>

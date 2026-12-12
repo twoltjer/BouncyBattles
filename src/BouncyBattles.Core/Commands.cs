@@ -13,6 +13,9 @@ public sealed record SellBuildingCommand(int PlayerId, Hex Hex) : GameCommand(Pl
 
 public sealed record UpgradeBuildingCommand(int PlayerId, Hex Hex) : GameCommand(PlayerId);
 
+/// <summary>Buys the next level of <see cref="Catalog.Ships"/>.</summary>
+public sealed record UpgradeShipsCommand(int PlayerId) : GameCommand(PlayerId);
+
 /// <summary>
 /// <paramref name="Side"/> is the side of the target base the army enters from, as a hex
 /// direction index (0-5, see <see cref="Hex.Neighbor"/>). Null takes the side facing the attacker.

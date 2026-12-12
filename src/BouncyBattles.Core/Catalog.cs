@@ -177,6 +177,20 @@ public static class Catalog
     /// <summary>World-map distance an army of speed 1 covers per second.</summary>
     public const double WorldTravelScale = 1.6;
 
+    /// <summary>
+    /// Armies cross the sea by ship. Every player starts with rowboats and can buy faster
+    /// ships, which cut the flat crossing time of each army they send.
+    /// </summary>
+    public static readonly IReadOnlyList<ShipDef> Ships =
+    [
+        new("Rowboats", CrossingSeconds: 45, Cost: 0),
+        new("Sailships", CrossingSeconds: 35, Cost: 200),
+        new("Steamships", CrossingSeconds: 25, Cost: 400),
+    ];
+
+    /// <summary>Share of the march time (distance over unit speed) added to the crossing, so faster units still arrive sooner.</summary>
+    public const double MarchShare = 0.5;
+
     public static readonly IReadOnlyDictionary<BuildingType, BuildingDef> Buildings = new Dictionary<BuildingType, BuildingDef>
     {
         [BuildingType.Hq] = new(BuildingType.Hq, "Castle", "Your heart. Lose it and you're out! Plinks nearby foes.",
@@ -297,3 +311,6 @@ public enum CounterWinner
 }
 
 public sealed record CounterRule(UnitType Unit, BuildingType Building, CounterWinner Winner, string Reason);
+
+/// <param name="Cost">Gold to upgrade to these ships from the level below.</param>
+public sealed record ShipDef(string Name, double CrossingSeconds, int Cost);

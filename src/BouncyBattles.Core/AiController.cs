@@ -54,7 +54,24 @@ public sealed class AiController : IPlayerController
 
         FillWallets(match, me);
         ManageBase(match, me);
+        TryUpgradeShips(match, me);
         TryAttack(match, me);
+    }
+
+    /// <summary>
+    /// Faster ships give rivals less time to react. Buys the next level from the army wallet,
+    /// at most every three minutes; easy AIs stop at sailships.
+    /// </summary>
+    private void TryUpgradeShips(Match match, Player me)
+    {
+        int maxLevel = _difficulty == Difficulty.Easy ? 1 : Catalog.Ships.Count - 1;
+        if (me.ShipLevel >= maxLevel || match.Time < 180 * (me.ShipLevel + 1))
+            return;
+        int cost = Catalog.Ships[me.ShipLevel + 1].Cost;
+        if (_armyWallet < cost)
+            return;
+        match.Enqueue(new UpgradeShipsCommand(PlayerId));
+        _armyWallet -= cost;
     }
 
     private void FillWallets(Match match, Player me)

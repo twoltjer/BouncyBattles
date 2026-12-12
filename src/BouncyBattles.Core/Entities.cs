@@ -91,6 +91,8 @@ public sealed class Army
     public required long ArriveTick { get; init; }
     /// <summary>Side of the target base the army enters from (hex direction index 0-5).</summary>
     public required int Side { get; init; }
+    /// <summary>The owner's ship level when the army set sail.</summary>
+    public int ShipLevel { get; init; }
 
     public int Count => Units.Values.Sum();
     public int Value => Units.Sum(kv => Catalog.Units[kv.Key].Cost * kv.Value);

@@ -231,6 +231,30 @@ public class MatchTests
     }
 
     [Fact]
+    public void FasterShips_CostGoldAndCutTheCrossing()
+    {
+        var match = new Match(new MatchSettings { Seed = 5, AiOpponents = 1 });
+        var units = new Dictionary<UnitType, int> { [UnitType.Bopper] = 1 };
+        double rowing = match.TravelSeconds(0, 1, units);
+        Assert.True(rowing >= Catalog.Ships[0].CrossingSeconds);
+
+        match.Human.Gold = Catalog.Ships[1].Cost;
+        match.Enqueue(new UpgradeShipsCommand(0));
+        match.Step();
+        Assert.Equal(1, match.Human.ShipLevel);
+        Assert.True(match.Human.Gold < Catalog.Ships[1].Cost);
+        double crossingCut = Catalog.Ships[0].CrossingSeconds - Catalog.Ships[1].CrossingSeconds;
+        Assert.Equal(rowing - crossingCut, match.TravelSeconds(0, 1, units), 6);
+
+        match.Human.Gold = 0;
+        Assert.Equal("Not enough gold", match.Validate(new UpgradeShipsCommand(0)));
+        match.Human.Gold = 10_000;
+        match.Enqueue(new UpgradeShipsCommand(0));
+        match.Step();
+        Assert.NotNull(match.Validate(new UpgradeShipsCommand(0)));
+    }
+
+    [Fact]
     public void SendArmy_RejectsAnUnknownSide()
     {
         var match = new Match(new MatchSettings { Seed = 5, AiOpponents = 1 });

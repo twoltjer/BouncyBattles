@@ -9,7 +9,7 @@ namespace BouncyBattles.Desktop.Rendering;
 
 /// <summary>
 /// The overworld: every player's island, the travel time between them, and
-/// the armies marching across.
+/// the armies sailing across.
 /// </summary>
 public sealed class WorldMapControl : Control
 {
@@ -262,28 +262,24 @@ public sealed class WorldMapControl : Control
         bool incoming = army.TargetId == Session.LocalPlayerId;
         bool mine = army.OwnerId == Session.LocalPlayerId;
 
+        // The army sails in its owner's ships, bobbing and rocking on the waves.
+        double length = s * 6.5;
+        double phase = now + army.Id;
+        var waterline = new Point(pos.X, pos.Y + length * 0.25 + Math.Sin(phase * 2.6) * s * 0.2);
+
         if (incoming)
         {
             double pulse = 0.5 + 0.5 * Math.Sin(now * 9);
-            ctx.DrawEllipse(Brush(WithAlpha(Color.Parse("#FF3B3B"), 0.2 + 0.2 * pulse)), Pen(Color.Parse("#FF3B3B"), 2.5), pos, s * 3.2, s * 2.6);
+            ctx.DrawEllipse(Brush(WithAlpha(Color.Parse("#FF3B3B"), 0.2 + 0.2 * pulse)), Pen(Color.Parse("#FF3B3B"), 2.5),
+                new Point(pos.X, waterline.Y - length * 0.2), length * 0.62, length * 0.48);
         }
-
-        // A little marching crowd: one blob per few units.
-        int blobs = Math.Clamp((int)Math.Ceiling(army.Count / 4.0), 1, 7);
-        for (int i = 0; i < blobs; i++)
-        {
-            double ang = i * 2.4;
-            double rr = i == 0 ? 0 : s * (0.9 + 0.3 * (i % 3));
-            var bp = new Point(pos.X + Math.Cos(ang) * rr, pos.Y + Math.Sin(ang) * rr * 0.6);
-            double hop = Math.Abs(Math.Sin(now * 8 + i * 1.3 + army.Id));
-            Sprites.DrawBlob(ctx, bp, s * 0.9, color, hop);
-        }
+        Sprites.DrawShip(ctx, army.ShipLevel, waterline, length, color, phase, facingLeft: b.X < a.X, rock: Math.Sin(phase * 1.9) * 0.07);
 
         double secs = Math.Max(0, (army.ArriveTick - match.Tick) * Catalog.Dt);
         string label = $"{army.Count} · {secs:0}s";
         if (incoming)
             label = $"! {label}";
-        DrawPill(ctx, label, new Point(pos.X, pos.Y - s * 4.2), Math.Max(10, s * 1.2),
+        DrawPill(ctx, label, new Point(pos.X, waterline.Y - length * 1.05 - s * 0.6), Math.Max(10, s * 1.2),
             incoming ? Color.Parse("#FF3B3B") : mine ? Color.Parse("#3D2C4E") : WithAlpha(color, 0.9), Colors.White);
     }
 }

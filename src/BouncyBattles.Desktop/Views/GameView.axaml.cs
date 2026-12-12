@@ -38,6 +38,7 @@ public partial class GameView : UserControl
     private int? _side;
     private readonly Button[] _sideButtons = new Button[6];
     private SpriteIcon? _sideCastle;
+    private SpriteIcon? _shipIcon;
     private double _shownGold;
     private double _coinBounceStart = double.NegativeInfinity;
     private double _gameOverShownAt = double.NegativeInfinity;
@@ -70,6 +71,8 @@ public partial class GameView : UserControl
         BuildCards();
         BuildArmyRows();
         BuildSidePicker();
+        _shipIcon = new SpriteIcon { Ship = 0, Owner = Gfx.C(session.Me.Color) };
+        ShipIconHost.Child = _shipIcon;
         WireButtons();
 
         WorldMap.PlayerClicked += OnPlayerClicked;
@@ -291,6 +294,7 @@ public partial class GameView : UserControl
         };
         ClearArmyButton.Click += (_, _) => _draft.Clear();
         SendButton.Click += (_, _) => SendArmy();
+        ShipUpgradeButton.Click += (_, _) => UpgradeShips();
         UpgradeButton.Click += (_, _) => UpgradeSelected();
         SellButton.Click += (_, _) =>
         {
@@ -309,6 +313,13 @@ public partial class GameView : UserControl
         if (_selectedHex is not Hex h || _viewedId != _session.LocalPlayerId || _showWorld)
             return;
         var reason = _session.Issue(new UpgradeBuildingCommand(_session.LocalPlayerId, h));
+        if (reason != null)
+            Toast(reason, Danger);
+    }
+
+    internal void UpgradeShips()
+    {
+        var reason = _session.Issue(new UpgradeShipsCommand(_session.LocalPlayerId));
         if (reason != null)
             Toast(reason, Danger);
     }
@@ -565,7 +576,28 @@ public partial class GameView : UserControl
         UpdateViewingBanner();
         UpdateSelection();
         UpdateArmyPanel();
+        UpdateShipPanel();
         UpdateHint();
+    }
+
+    private void UpdateShipPanel()
+    {
+        var me = _session.Me;
+        _shipIcon!.Ship = me.ShipLevel;
+        SetText(ShipText, $"{me.Ships.Name} · {me.Ships.CrossingSeconds:0}s crossing");
+        bool maxed = me.ShipLevel >= Catalog.Ships.Count - 1;
+        ShipUpgradeButton.IsVisible = !maxed;
+        if (maxed)
+        {
+            SetText(ShipSubText, "The fastest ships on the sea!");
+            return;
+        }
+        var next = Catalog.Ships[me.ShipLevel + 1];
+        SetText(ShipSubText, "Faster ships give your targets less time to get ready.");
+        string label = $"Get {next.Name} (-{me.Ships.CrossingSeconds - next.CrossingSeconds:0}s) ${next.Cost}";
+        if (ShipUpgradeButton.Content as string != label)
+            ShipUpgradeButton.Content = label;
+        ShipUpgradeButton.Foreground = new SolidColorBrush(me.Gold >= next.Cost ? InkColor : Danger);
     }
 
     private void UpdateViewingBanner()
@@ -700,7 +732,7 @@ public partial class GameView : UserControl
                 break;
 
             case ArmyLaunchedEvent a when a.Army.OwnerId == me:
-                Toast($"Army away! {a.Army.Count} units marching to {Name(a.Army.TargetId)}", Good);
+                Toast($"Army away! {a.Army.Count} units sailing to {Name(a.Army.TargetId)}", Good);
                 break;
 
             case ArmyArrivedEvent a when a.Army.TargetId == me:
@@ -729,6 +761,16 @@ public partial class GameView : UserControl
                     Toast("Your castle is below half health!", Danger, () => ShowBase(me));
                 }
                 break;
+
+            case ShipsUpgradedEvent u:
+            {
+                var ships = Catalog.Ships[u.Level];
+                if (u.PlayerId == me)
+                    Toast($"{ships.Name} ready! Your armies now cross in {ships.CrossingSeconds:0}s", Good);
+                else
+                    Toast($"{Name(u.PlayerId)} got {ships.Name}. Their attacks will land sooner!", Info);
+                break;
+            }
 
             case GoldRushEvent g:
                 Toast($"GOLD RUSH! Income is now x{g.Multiplier:0.#}", GoldColor);
