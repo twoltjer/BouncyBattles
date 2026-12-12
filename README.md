@@ -29,7 +29,7 @@ On Windows the app renders with OpenGL (WGL) first. Set `BB_RENDER` to `software
 - Your base is a radius-6 hex grid with your castle in the middle. Gold mines add income, and each one costs 25 more than the last. Towers defend, up to 14 of them. Walls are cheap and make ground units chew through or walk around.
 - Select a tower and press Upgrade (or `U`) to raise it to level 2 for its price again, then to level 3 for 1.5 times its price. Upgrades don't use a tower slot, and each level makes the tower better at what it already does.
 - Buildings other than the castle heal 3% of their max HP per second once they have gone 8 seconds without being hit.
-- Draft units in the side panel, pick a target island, and press Send. Units enter the target base from the side facing you on the world map.
+- Draft units in the side panel, pick a target island, and press Send. Units enter the target base from the side you picked.
 - Destroying a building pays you half of what its owner spent on it, upgrades included. Killing a unit pays the defender 15% of its cost. Destroying a castle knocks that player out.
 - The first 45 seconds are peace time. After 10 minutes the Gold Rush starts: income goes up by 50% now and every 3 minutes after.
 
