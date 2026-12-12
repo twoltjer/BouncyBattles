@@ -80,7 +80,7 @@
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="h2" Text="Build" />
-                <TextBlock Grid.Column="1" Classes="small" Text="1-6 · Esc cancels" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes="small" Text="1-6 · S sells · Esc cancels" VerticalAlignment="Center" />
               </Grid>
               <UniformGrid x:Name="BuildGrid" Columns="2" />
             </StackPanel>

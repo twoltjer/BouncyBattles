@@ -42,6 +42,8 @@ public sealed class BaseMapControl : Control
     public int ViewedPlayerId { get; set; }
     public BuildingType? PlacementType { get; set; }
     public Hex? SelectedHex { get; set; }
+    /// <summary>Clicking one of your buildings sells it; the hovered one shows what it would pay.</summary>
+    public bool SellMode { get; set; }
     /// <summary>The side the local player's next army would enter this base from, if this base is their target.</summary>
     public int? PlannedSide { get; set; }
 
@@ -174,7 +176,17 @@ public sealed class BaseMapControl : Control
                 ctx.DrawGeometry(null, Pen(Color.Parse("#4D96FF"), s * 0.07), hexGeo);
         }
 
-        if (mine && PlacementType is BuildingType placing && _hover is Hex hov)
+        var selling = SellTarget(bs, mine);
+        if (mine && SellMode)
+        {
+            if (selling != null)
+            {
+                var hc = ToScreen(selling.Pos);
+                using (ctx.PushTransform(Matrix.CreateTranslation(hc.X, hc.Y)))
+                    ctx.DrawGeometry(Brush(WithAlpha(Danger, 0.35)), Pen(Danger, s * 0.06), hexGeo);
+            }
+        }
+        else if (mine && PlacementType is BuildingType placing && _hover is Hex hov)
         {
             bool ok = match.Validate(new PlaceBuildingCommand(Session.LocalPlayerId, placing, hov)) == null;
             var tint = ok ? Color.Parse("#3DBE6C") : Color.Parse("#FF5D5D");
@@ -240,6 +252,11 @@ public sealed class BaseMapControl : Control
         DrawProjectiles(ctx, bs, s, alpha);
         fx.DrawOver(ctx, ViewedPlayerId, ToScreen, s);
         DrawEntryLabels(ctx, owner, s);
+        if (selling != null)
+        {
+            var top = ToScreen(selling.Pos);
+            DrawPill(ctx, $"Sell +${selling.SellValue}", new Point(top.X, top.Y - s * 1.1), Math.Max(11, s * 0.3), WithAlpha(Danger, 0.92), Colors.White);
+        }
 
         if (!owner.Alive)
         {
@@ -249,6 +266,10 @@ public sealed class BaseMapControl : Control
 
         CleanupAngles(bs);
     }
+
+    /// <summary>In sell mode, the hovered building of yours that can be sold.</summary>
+    private Building? SellTarget(BaseState bs, bool mine) =>
+        mine && SellMode && _hover is Hex h && bs.Buildings.TryGetValue(h, out var b) && b.Type != BuildingType.Hq ? b : null;
 
     /// <summary>A warning pill at the side each incoming army will enter from, and one for the side you plan to attack.</summary>
     private void DrawEntryLabels(DrawingContext ctx, Player owner, double s)

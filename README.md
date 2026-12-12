@@ -33,7 +33,7 @@ On Windows the app renders with OpenGL (WGL) first. Set `BB_RENDER` to `software
 - Destroying a building pays you half of what its owner spent on it, upgrades included. Killing a unit pays the defender 15% of its cost. Destroying a castle knocks that player out.
 - The first 45 seconds are peace time. After 10 minutes the Gold Rush starts: income goes up by 50% now and every 3 minutes after.
 
-Keys: `1`-`6` pick a building, `Esc` cancels, `U` upgrades the selected tower, `Tab` switches maps, `F3` shows fps. Shift-click `+` or `-` to change a unit count by 5.
+Keys: `1`-`6` pick a building, `S` toggles sell mode (click a building to sell it), `Esc` cancels, `U` upgrades the selected tower, `Tab` switches maps, `F3` shows fps. Shift-click `+` or `-` to change a unit count by 5.
 
 ## Counters
 

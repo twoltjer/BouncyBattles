@@ -33,6 +33,8 @@ public partial class GameView : UserControl
     private bool _showWorld;
     private int _viewedId;
     private BuildingType? _placement;
+    /// <summary>While on, clicking one of your buildings sells it.</summary>
+    private bool _sellMode;
     private Hex? _selectedHex;
     private int? _targetId;
     /// <summary>Side picked for the next attack; null means the side facing us.</summary>
@@ -155,6 +157,7 @@ public partial class GameView : UserControl
     {
         _showWorld = true;
         _placement = null;
+        _sellMode = false;
         WorldMap.IsVisible = true;
         BaseMap.IsVisible = false;
     }
@@ -166,7 +169,10 @@ public partial class GameView : UserControl
             _selectedHex = null;
         _viewedId = playerId;
         if (playerId != _session.LocalPlayerId)
+        {
             _placement = null;
+            _sellMode = false;
+        }
         BaseMap.ViewedPlayerId = playerId;
         WorldMap.IsVisible = false;
         BaseMap.IsVisible = true;
@@ -194,7 +200,12 @@ public partial class GameView : UserControl
         {
             case Key.Escape:
                 _placement = null;
+                _sellMode = false;
                 _selectedHex = null;
+                e.Handled = true;
+                break;
+            case Key.S:
+                ToggleSellMode();
                 e.Handled = true;
                 break;
             case Key.Tab:
@@ -224,8 +235,21 @@ public partial class GameView : UserControl
             return;
         }
         _placement = _placement == type ? null : type;
+        _sellMode = false;
         _selectedHex = null;
         if (_placement != null && (_showWorld || _viewedId != _session.LocalPlayerId))
+            ShowBase(_session.LocalPlayerId);
+    }
+
+    /// <summary>Turns sell mode on or off. Turning it on cancels placing and shows your base.</summary>
+    internal void ToggleSellMode()
+    {
+        _sellMode = !_sellMode;
+        if (!_sellMode)
+            return;
+        _placement = null;
+        _selectedHex = null;
+        if (_showWorld || _viewedId != _session.LocalPlayerId)
             ShowBase(_session.LocalPlayerId);
     }
 
@@ -234,11 +258,23 @@ public partial class GameView : UserControl
         if (right)
         {
             _placement = null;
+            _sellMode = false;
             _selectedHex = null;
             return;
         }
 
         bool mine = _viewedId == _session.LocalPlayerId;
+        if (mine && _sellMode)
+        {
+            if (_session.Me.Base.Buildings.ContainsKey(hex))
+            {
+                var reason = _session.Issue(new SellBuildingCommand(_session.LocalPlayerId, hex));
+                if (reason != null)
+                    Toast(reason, Danger);
+            }
+            return;
+        }
+
         if (mine && _placement is BuildingType type)
         {
             var reason = _session.Issue(new PlaceBuildingCommand(_session.LocalPlayerId, type, hex));
@@ -572,6 +608,7 @@ public partial class GameView : UserControl
         }
 
         BaseMap.PlacementType = _placement;
+        BaseMap.SellMode = _sellMode;
         BaseMap.SelectedHex = _selectedHex;
         WorldMap.SelectedTargetId = _targetId;
         WorldMap.SelectedSide = EffectiveSide;
@@ -700,7 +737,9 @@ public partial class GameView : UserControl
     private void UpdateHint()
     {
         string hint;
-        if (!_showWorld && _placement is BuildingType p && _viewedId == _session.LocalPlayerId)
+        if (_sellMode)
+            hint = $"Sell mode: click a building to sell it. S or Esc to stop.";
+        else if (!_showWorld && _placement is BuildingType p && _viewedId == _session.LocalPlayerId)
             hint = $"Click a hex to place a {Catalog.Buildings[p].Name} (${_session.Me.CostOf(p)}). Right-click or Esc to cancel.";
         else if (_showWorld)
             hint = "Click an island to target it. Double-click to peek at their base.";
