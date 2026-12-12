@@ -1,17 +1,25 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using BouncyBattles.Core;
+using BouncyBattles.Desktop.Audio;
 using BouncyBattles.Desktop.Views;
 
 namespace BouncyBattles.Desktop;
 
 public partial class MainWindow : Window
 {
+    /// <summary>One for the whole app, so music carries on between the menu and a match.</summary>
+    private readonly AudioDirector _audio;
+
     public MainWindow()
     {
         InitializeComponent();
 
         var options = Program.Options;
+        // Screenshot runs are unattended; keep them quiet.
+        _audio = options.ScreenshotDir != null ? AudioDirector.Silent() : AudioDirector.ForDesktop(AudioSettings.Load());
+        Closed += (_, _) => _audio.Dispose();
+
         if (options.Demo)
             StartGame(new MatchSettings
             {
@@ -40,11 +48,13 @@ public partial class MainWindow : Window
         var menu = new MenuView();
         menu.StartRequested += StartGame;
         Host.Content = menu;
+        _audio.SetMusic(MusicTrack.Menu);
     }
 
     public void StartGame(MatchSettings settings)
     {
-        var view = new GameView(new GameSession(new Match(settings)), Program.Options.ScreenshotDir);
+        _audio.Play(Sound.Click);
+        var view = new GameView(new GameSession(new Match(settings)), Program.Options.ScreenshotDir, _audio);
         view.ExitRequested += ShowMenu;
         Host.Content = view;
     }

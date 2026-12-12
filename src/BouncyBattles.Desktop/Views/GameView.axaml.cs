@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using BouncyBattles.Core;
+using BouncyBattles.Desktop.Audio;
 using BouncyBattles.Desktop.Rendering;
 
 namespace BouncyBattles.Desktop.Views;
@@ -50,6 +51,10 @@ public partial class GameView : UserControl
     private bool _showFps;
     private int _frames;
     private double _fpsWindowStart;
+    private readonly AudioDirector _audio;
+    private readonly OptionsPanel _options;
+    /// <summary>Battle music keeps playing until this clock time, so it doesn't flicker between tracks.</summary>
+    private double _battleMusicUntil = double.NegativeInfinity;
 
     internal double Fps { get; private set; }
     internal double SimMs { get; private set; }
@@ -61,10 +66,20 @@ public partial class GameView : UserControl
     {
     }
 
-    public GameView(GameSession session, string? screenshotDir = null)
+    public GameView(GameSession session, string? screenshotDir = null, AudioDirector? audio = null)
     {
         _session = session;
+        _audio = audio ?? AudioDirector.Silent();
         InitializeComponent();
+
+        _options = new OptionsPanel(_audio);
+        _options.ResumeRequested += CloseOptions;
+        _options.QuitRequested += () =>
+        {
+            _options.Save();
+            ExitRequested?.Invoke();
+        };
+        OptionsOverlay.Child = _options;
 
         WorldMap.Session = session;
         BaseMap.Session = session;
@@ -140,6 +155,7 @@ public partial class GameView : UserControl
 
         sw.Restart();
         UpdateHud();
+        UpdateMusic();
         AnimateToasts();
         HudMs = sw.Elapsed.TotalMilliseconds;
         if (_showWorld)
@@ -188,6 +204,17 @@ public partial class GameView : UserControl
         if (e.Source is TextBox)
             return;
 
+        // While Options is open, only Esc (to close it) does anything.
+        if (OptionsOverlay.IsVisible)
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseOptions();
+                e.Handled = true;
+            }
+            return;
+        }
+
         int digit = e.Key - Key.D1;
         if (digit is >= 0 and < 6)
         {
@@ -199,9 +226,17 @@ public partial class GameView : UserControl
         switch (e.Key)
         {
             case Key.Escape:
-                _placement = null;
-                _sellMode = false;
-                _selectedHex = null;
+                // Cancel whatever is in progress first; with nothing to cancel, open Options.
+                if (_placement != null || _sellMode || _selectedHex != null)
+                {
+                    _placement = null;
+                    _sellMode = false;
+                    _selectedHex = null;
+                }
+                else
+                {
+                    OpenOptions();
+                }
                 e.Handled = true;
                 break;
             case Key.S:
@@ -231,12 +266,13 @@ public partial class GameView : UserControl
     {
         if (_placement != type && _session.Me.BuildLimitReason(type) is { } limit)
         {
-            Toast(limit, Danger);
+            Refuse(limit);
             return;
         }
         _placement = _placement == type ? null : type;
         _sellMode = false;
         _selectedHex = null;
+        _audio.Play(Sound.Click);
         if (_placement != null && (_showWorld || _viewedId != _session.LocalPlayerId))
             ShowBase(_session.LocalPlayerId);
     }
@@ -245,6 +281,7 @@ public partial class GameView : UserControl
     internal void ToggleSellMode()
     {
         _sellMode = !_sellMode;
+        _audio.Play(Sound.Click);
         if (!_sellMode)
             return;
         _placement = null;
@@ -270,7 +307,7 @@ public partial class GameView : UserControl
             {
                 var reason = _session.Issue(new SellBuildingCommand(_session.LocalPlayerId, hex));
                 if (reason != null)
-                    Toast(reason, Danger);
+                    Refuse(reason);
             }
             return;
         }
@@ -279,7 +316,7 @@ public partial class GameView : UserControl
         {
             var reason = _session.Issue(new PlaceBuildingCommand(_session.LocalPlayerId, type, hex));
             if (reason != null)
-                Toast(reason, Danger);
+                Refuse(reason);
             else if (_session.Me.Gold - _session.Me.CostOf(type) < Catalog.BuildCost(type, _session.Me.CountOf(type) + 1))
                 _placement = null; // Can't afford another; drop out of build mode.
             return;
@@ -319,7 +356,7 @@ public partial class GameView : UserControl
     {
         WorldTab.Click += (_, _) => ShowWorld();
         BaseTab.Click += (_, _) => ShowBase(_session.LocalPlayerId);
-        MenuButton.Click += (_, _) => ExitRequested?.Invoke();
+        MenuButton.Click += (_, _) => OpenOptions();
         BackToMenuButton.Click += (_, _) => ExitRequested?.Invoke();
         KeepWatchingButton.Click += (_, _) => GameOverOverlay.IsVisible = false;
         AttackViewedButton.Click += (_, _) =>
@@ -337,7 +374,7 @@ public partial class GameView : UserControl
             {
                 var reason = _session.Issue(new SellBuildingCommand(_session.LocalPlayerId, h));
                 if (reason != null)
-                    Toast(reason, Danger);
+                    Refuse(reason);
                 _selectedHex = null;
             }
         };
@@ -349,28 +386,63 @@ public partial class GameView : UserControl
             return;
         var reason = _session.Issue(new UpgradeBuildingCommand(_session.LocalPlayerId, h));
         if (reason != null)
-            Toast(reason, Danger);
+            Refuse(reason);
+    }
+
+    /// <summary>Shows Options over the game. The match keeps running: a multiplayer game can't pause.</summary>
+    internal void OpenOptions()
+    {
+        _placement = null;
+        _sellMode = false;
+        OptionsOverlay.IsVisible = true;
+        _audio.Play(Sound.Click);
+    }
+
+    internal void CloseOptions()
+    {
+        OptionsOverlay.IsVisible = false;
+        _options.Save();
+        _audio.Play(Sound.Click);
+    }
+
+    /// <summary>Tells the player why something they tried didn't happen.</summary>
+    private void Refuse(string reason)
+    {
+        Toast(reason, Danger);
+        _audio.Play(Sound.Error);
+    }
+
+    /// <summary>Calm music while building; battle music while the base is under attack or about to be.</summary>
+    private void UpdateMusic()
+    {
+        var match = _session.Match;
+        var me = _session.Me;
+        bool threatened = me.Alive && (me.Base.Units.Count > 0
+            || match.Armies.Any(a => a.TargetId == me.Id && a.ArriveTick - match.Tick < 8 * Catalog.TickRate));
+        if (threatened)
+            _battleMusicUntil = _clock + 6;
+        _audio.SetMusic(match.IsOver ? MusicTrack.None : _clock < _battleMusicUntil ? MusicTrack.Battle : MusicTrack.Calm);
     }
 
     internal void UpgradeShips()
     {
         var reason = _session.Issue(new UpgradeShipsCommand(_session.LocalPlayerId));
         if (reason != null)
-            Toast(reason, Danger);
+            Refuse(reason);
     }
 
     internal void SendArmy()
     {
         if (_targetId is not int target)
         {
-            Toast("Pick a target on the World map first", Danger);
+            Refuse("Pick a target on the World map first");
             ShowWorld();
             return;
         }
         var reason = _session.Issue(new SendArmyCommand(_session.LocalPlayerId, target, new Dictionary<UnitType, int>(_draft), EffectiveSide));
         if (reason != null)
         {
-            Toast(reason, Danger);
+            Refuse(reason);
             return;
         }
         _draft.Clear();
@@ -555,7 +627,10 @@ public partial class GameView : UserControl
 
         // Gold counts up smoothly and the coin hops on big gains.
         if (me.Gold - _shownGold > 8)
+        {
             _coinBounceStart = _clock;
+            _audio.Play(Sound.Loot);
+        }
         _shownGold += (me.Gold - _shownGold) * Math.Min(1, 0.25);
         if (Math.Abs(me.Gold - _shownGold) < 1)
             _shownGold = me.Gold;
@@ -763,6 +838,8 @@ public partial class GameView : UserControl
         var match = _session.Match;
         int me = _session.LocalPlayerId;
         string Name(int id) => match.GetPlayer(id).Name;
+
+        _audio.Handle(e, match, me, _showWorld ? null : _viewedId);
 
         switch (e)
         {

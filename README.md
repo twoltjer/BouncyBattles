@@ -33,7 +33,7 @@ On Windows the app renders with OpenGL (WGL) first. Set `BB_RENDER` to `software
 - Destroying a building pays you half of what its owner spent on it, upgrades included. Killing a unit pays the defender 15% of its cost. Destroying a castle knocks that player out.
 - The first 45 seconds are peace time. After 10 minutes the Gold Rush starts: income goes up by 50% now and every 3 minutes after.
 
-Keys: `1`-`6` pick a building, `S` toggles sell mode (click a building to sell it), `Esc` cancels, `U` upgrades the selected tower, `Tab` switches maps, `F3` shows fps. Shift-click `+` or `-` to change a unit count by 5.
+Keys: `1`-`6` pick a building, `S` toggles sell mode (click a building to sell it), `Esc` cancels placing, selling or a selection, and otherwise opens Options (music and effects volume, mute, quit), `U` upgrades the selected tower, `Tab` switches maps, `F3` shows fps. Shift-click `+` or `-` to change a unit count by 5.
 
 ## Counters
 
@@ -68,6 +68,14 @@ The core is set up for lockstep multiplayer, though no networking exists yet.
 
 Floating-point math can differ across CPUs and runtimes, so cross-platform lockstep will need fixed-point math or periodic state checksums with resync.
 
-## Font
+## Audio
+
+Game code asks `AudioDirector` for sounds and music. It picks what to play for each game event and stops a busy fight from stacking dozens of copies of one sound. Only fights in the base on screen are heard. The menu has its own music loop. In a match, calm music plays while you build, and battle music plays while your base is under attack or an army is about to land.
+
+`IAudioBackend` does the playing. The desktop backend uses OpenAL Soft (through Silk.NET) and decodes OGG with NVorbis on its own thread. A browser build would add a Web Audio backend. Without an audio device the game runs silently. Volume settings are saved to `BouncyBattles/audio.json` in the user's app data folder.
+
+## Credits
 
 Fredoka is from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka) under the SIL Open Font License. See `src/BouncyBattles.Desktop/Assets/Fonts/OFL.txt`.
+
+Music and sound effects are by Juhani Junkala, released under CC0 on OpenGameArt. See `src/BouncyBattles.Desktop/Assets/Audio/CREDITS.txt`.

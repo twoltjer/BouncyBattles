@@ -131,5 +131,8 @@
         </StackPanel>
       </ScrollViewer>
     </Border>
+
+    <!-- Options, over the whole game; Esc or the Menu button opens it -->
+    <Border x:Name="OptionsOverlay" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="#88301F3D" IsVisible="False" />
   </Grid>
 </UserControl>
