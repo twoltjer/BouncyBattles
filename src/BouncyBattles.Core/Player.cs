@@ -40,6 +40,17 @@ public sealed class Player
 
     public int TowerCount => Base.Buildings.Values.Count(b => b.Def.IsDefense);
 
+    /// <summary>Why this player can't build another <paramref name="type"/> at all, or null if a limit doesn't stop it.</summary>
+    public string? BuildLimitReason(BuildingType type)
+    {
+        var def = Catalog.Buildings[type];
+        if (CountOf(type) >= def.MaxCount)
+            return $"Max {def.MaxCount} {def.Name}s";
+        if (def.IsDefense && TowerCount >= Catalog.MaxTowers)
+            return $"Tower limit reached ({Catalog.MaxTowers})";
+        return null;
+    }
+
     public double DefenseValue => Base.Buildings.Values.Where(b => b.Def.IsDefense).Sum(b => b.Invested * b.Hp / b.Def.MaxHp);
 }
 

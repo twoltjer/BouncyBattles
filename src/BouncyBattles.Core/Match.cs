@@ -175,11 +175,8 @@ public sealed class Match
                     return "Out of bounds";
                 if (player.Base.Buildings.ContainsKey(place.Hex))
                     return "Something's already there";
-                var def = Catalog.Buildings[place.Type];
-                if (player.CountOf(place.Type) >= def.MaxCount)
-                    return $"Max {def.MaxCount} {def.Name}s";
-                if (def.IsDefense && player.TowerCount >= Catalog.MaxTowers)
-                    return $"Tower limit reached ({Catalog.MaxTowers})";
+                if (player.BuildLimitReason(place.Type) is { } limit)
+                    return limit;
                 if (player.Gold < player.CostOf(place.Type))
                     return "Not enough gold";
                 return null;

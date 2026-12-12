@@ -22,6 +22,7 @@ public partial class GameView : UserControl
     private readonly ScreenshotDirector? _screenshots;
     private readonly Dictionary<BuildingType, Button> _buildCards = [];
     private readonly Dictionary<BuildingType, TextBlock> _buildCosts = [];
+    private readonly Dictionary<BuildingType, TextBlock> _buildCounts = [];
     private readonly Dictionary<UnitType, TextBlock> _armyCounts = [];
     private readonly Dictionary<UnitType, int> _draft = [];
     private readonly List<(Border Toast, double Born)> _toasts = [];
@@ -214,8 +215,14 @@ public partial class GameView : UserControl
         }
     }
 
+    /// <summary>Toggles placing <paramref name="type"/>; refuses when a limit means no more can be built.</summary>
     internal void SelectBuild(BuildingType type)
     {
+        if (_placement != type && _session.Me.BuildLimitReason(type) is { } limit)
+        {
+            Toast(limit, Danger);
+            return;
+        }
         _placement = _placement == type ? null : type;
         _selectedHex = null;
         if (_placement != null && (_showWorld || _viewedId != _session.LocalPlayerId))
@@ -350,6 +357,8 @@ public partial class GameView : UserControl
             costRow.Children.Add(cost);
             costRow.Children.Add(new TextBlock { Text = (i + 1).ToString(), FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#B0A3BD")), VerticalAlignment = VerticalAlignment.Center });
             text.Children.Add(costRow);
+            var count = new TextBlock { FontSize = 11, FontWeight = FontWeight.SemiBold };
+            text.Children.Add(count);
             Grid.SetColumn(text, 1);
             content.Children.Add(icon);
             content.Children.Add(text);
@@ -358,9 +367,11 @@ public partial class GameView : UserControl
             button.Classes.Add("card");
             ToolTip.SetTip(button, BuildingTooltip(type));
             ToolTip.SetShowDelay(button, 250);
+            ToolTip.SetShowOnDisabled(button, true);
             button.Click += (_, _) => SelectBuild(type);
             _buildCards[type] = button;
             _buildCosts[type] = cost;
+            _buildCounts[type] = count;
             BuildGrid.Children.Add(button);
         }
     }
@@ -542,10 +553,22 @@ public partial class GameView : UserControl
 
         foreach (var (type, card) in _buildCards)
         {
-            int cost = me.CostOf(type);
+            // A type that hit its limit can't be built any more: the card greys out and says so.
+            bool full = me.BuildLimitReason(type) != null;
+            if (full && _placement == type)
+                _placement = null;
+            card.IsEnabled = !full;
             card.Classes.Set("selected", _placement == type);
-            _buildCosts[type].Text = $"${cost}";
-            _buildCosts[type].Foreground = new SolidColorBrush(me.Gold >= cost ? GoldColor : Danger);
+
+            int cost = me.CostOf(type);
+            SetText(_buildCosts[type], full ? "Full" : $"${cost}");
+            _buildCosts[type].Foreground = new SolidColorBrush(full ? InkColor : me.Gold >= cost ? GoldColor : Danger);
+
+            var def = Catalog.Buildings[type];
+            SetText(_buildCounts[type], def.IsDefense
+                ? $"{me.TowerCount}/{Catalog.MaxTowers} towers"
+                : $"{me.CountOf(type)}/{def.MaxCount} built");
+            _buildCounts[type].Foreground = new SolidColorBrush(full ? Danger : Color.Parse("#7A6A8A"));
         }
 
         BaseMap.PlacementType = _placement;

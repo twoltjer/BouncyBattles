@@ -152,6 +152,12 @@
       <Setter Property="Background" Value="#FFF1C9" />
       <Setter Property="BorderBrush" Value="#FFB703" />
     </Style>
+    <!-- A selected card looks pressed in, hovered or not, so it reads as a toggle. -->
+    <Style Selector="Button.card.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFE7A0" />
+      <Setter Property="BorderBrush" Value="#F2A900" />
+      <Setter Property="BorderThickness" Value="2,5,2,2" />
+    </Style>
     <Style Selector="Button.card:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#F4F0F7" />
       <Setter Property="BorderBrush" Value="#E4D9EE" />
